@@ -1,0 +1,6 @@
+{
+  "name": "operador-painel",
+  "version": "0.1.0",
+  "description": "Barra do Operador acima do prompt: configurações ligadas, onde rodam os subagentes, turno e contexto.",
+  "types": "./types/index.d.ts"
+}

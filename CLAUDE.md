@@ -9,7 +9,7 @@ Permissões próprias da operação: .claude/settings.json (o instalador mescla)
   /operador-encerrar     → fecha o cartão aberto: ambiente.md, lições, quadro
   /operador-pausar       → tira o cartão aberto de "Fazendo" sem fechar; volta a "A fazer" com "Onde parou"
   /operador-cancelar     → desiste do cartão aberto e arquiva a pasta (nunca apaga)
-  /operador-configurar   → mostra e muda as configurações da operação (ex.: cartões em paralelo sim/não)
+  /operador-configurar   → mostra e muda as configurações da operação (ex.: cartões em paralelo, módulos do core eli5 e verdade)
   /operador-homologar    → leva cartões de "Feito" para "Homologado"
   /operador-ciclo-curto  → trabalho pequeno numa sessão, direto para "Feito"
   /operador-fluxo        → cria ou ajusta um fluxo (receita de trabalho com papéis e pausas)
@@ -31,6 +31,7 @@ Root/                       abra o Claude Code sempre aqui
     │   ├── fluxos/         receitas de trabalho: NN-nome.md
     │   ├── pesquisas/      NNN-tema.md, com fonte e data
     │   ├── decisoes/       NNN-titulo.md
+    │   ├── core/           versão da operação de um módulo do core (opcional; vence .claude/core/)
     │   └── historico.md    versões antigas de "Homologado"
     ├── .versoes/           cópia de cada .md de operacao/ antes de ser alterado (o hook grava)
     ├── .ids/               números de cartão já reservados (novo-id.sh)
@@ -75,6 +76,7 @@ Root/                       abra o Claude Code sempre aqui
 - **`ambiente.md` é a memória do especialista.** Cada alteração registrada em "Alterações" atualiza esse arquivo na hora, marcada `#NNN, em curso`; o `/operador-encerrar` consolida. Antes de perguntar ao usuário algo sobre o ambiente, leia esse arquivo.
 - **Três caminhos:** ciclo (`/operador-iniciar`: briefing, análise, plano aprovado, execução, conferência, `/operador-encerrar`), ciclo curto (cabe numa sessão, sem análise nem decisão) e consulta (só leitura). Na dúvida entre ciclo e curto, pergunte.
 - **Fluxos:** se um fluxo de `docs/fluxos/` serve ao pedido ("Quando usar"), ele substitui a análise, a execução e a conferência padrão. As pausas marcadas com ⏸ são obrigatórias.
+- **Core:** os módulos ligados em `## Configurações` de `operacao/docs/operacao.md` (`- eli5: sim`, `- verdade: sim`) chegam pelo hook `core.sh` ao abrir a sessão; o verdade vai também aos subagentes. Siga-os como postura. Quem liga e desliga é o usuário, com `/operador-configurar`.
 - **Cartões abertos: um por vez, ou em paralelo se a operação ligar.** A linha "Cartões em paralelo" de `operacao/docs/operacao.md` (`não` ou sem ela: 1; `sim`: sem limite; número: o limite), que o usuário muda com `/operador-configurar`, vale para toda sessão; o hook nega o cartão que passa do limite. Com o paralelo ligado, não pergunte ao usuário se pode trabalhar em paralelo. Com N > 1, cada sessão do Claude Code toca **um** cartão (o que ela abriu ou retomou); o cartão é da sessão que o editou por último, e outra sessão é negada nele enquanto a dona o editou há menos de 30 minutos (antes disso, só com `bash .claude/bin/liberar-cartao.sh NNN`: no `/operador-pausar`, ou com o ok do usuário quando a sessão dona foi fechada). Cada cartão declara em `Alvos:` o que altera; alvo em comum com outro cartão aberto (igual, um começando pelo outro, como `postgres` e `postgresql`, ou `*`, o ambiente inteiro), reboot, firewall e acesso com outro cartão aberto, e parar ou reiniciar o alvo de outro cartão são negados pelo hook, e depender do resultado de outro cartão aberto conta igual: o gerente não pergunta ao usuário, ele espera o outro cartão (`Status: esperando #NNN`) ou, se o seu não alterou nada, devolve o seu ao Backlog sem registro (`Status: devolvido`), como diz "Conflito com outro cartão" do `/operador-iniciar`. Com N > 1, quadro, `ambiente.md` e `historico.md` mudam só com Edit, trecho a trecho (o hook nega Write); se o Edit recusar porque outra sessão mudou o arquivo, releia e refaça só o seu trecho. Pedido novo além do limite vai para o Backlog; `/operador-pausar` devolve um cartão a "A fazer" com "Onde parou" gravado. Ajuste que não muda o "Pronto quando" pode entrar no cartão aberto, registrado em "Briefing" como "Extensão N: <o quê>, aprovada em AAAA-MM-DD". O que muda o "Pronto quando" vira cartão novo.
 - **Toda ação que altera algo fora de `operacao/`** (servidor, serviço, conta, publicação, arquivo do usuário) segue esta ordem: está no plano aprovado → backup do que vai mudar em `backups/` (ou o motivo de não haver) → executa → registra em "Alterações" do `cartao.md` com o jeito de desfazer. Publicar, enviar mensagem, apagar dados e gastar dinheiro pedem um ok específico do usuário, mesmo com o plano aprovado.
 - **Instalar algo** (pacote, MCP, imagem, script), na máquina local ou no ambiente remoto, segue a regra global de segurança de dependências do usuário, antes de entrar no plano.

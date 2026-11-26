@@ -13,6 +13,8 @@ Esta sessão é o **gerente** (veja "Papéis" no `CLAUDE.md`). Use os modelos de
 
 ## 1. Descobrir onde a operação está
 
+Se já existe `operacao/docs/operacao.md`, abra com uma linha dos módulos do core ligados em `## Configurações` (ex.: `Core: eli5 + verdade`, ou `Core: desligado`); quem muda é o usuário, com `/operador-configurar`.
+
 Antes do primeiro disparo de subagente da sessão (e não antes), leia e siga `.claude/skills/operador-iniciar/motores.md` (conta, modelos e "Disparo de um papel"). Consulta não dispara; cartão retomado com linha `Motores:` não pergunta, mas o disparo segue o mesmo arquivo. Siga o primeiro caso que valer:
 
 1. **Não existe `operacao/QUADRO.md`:** operação nova. Leia e siga `.claude/skills/operador-iniciar/montar.md`.

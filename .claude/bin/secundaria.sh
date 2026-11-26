@@ -40,10 +40,12 @@ regras() {
 
 # A chamada roda sem as configurações do projeto, e com isso o Claude não carrega nenhum CLAUDE.md: vão todos aqui.
 instrucoes() {
-  local papel=$1 f
+  local papel=$1 f core=""
   for f in "$PRINCIPAL/CLAUDE.md" "$RAIZ/CLAUDE.md" "$RAIZ"/.claude/rules/*.md; do
     [ -f "$f" ] && printf '\n# Instruções de %s\n\n%s\n' "$f" "$(cat "$f")"
   done
+  [ -f "$RAIZ/.claude/hooks/core.sh" ] && core=$(CLAUDE_PROJECT_DIR="$RAIZ" bash "$RAIZ/.claude/hooks/core.sh" texto todos)
+  [ -n "$core" ] && printf '\n%s\n' "$core"
   case "$papel" in
     analista|conferente) printf '\n# Seu papel\n\n%s\n' "$(awk 'f>=2{print} /^---$/{f++}' "$RAIZ/.claude/agents/operador-sub-$papel.md")" ;;
     *) printf '\n# Seu papel\n\nVocê é um papel de fluxo do kit Operador. O texto do papel vem no pedido do gerente.\n' ;;
