@@ -72,7 +72,7 @@ Um cartão é **uma tarefa inteira**, com começo, meio e fim. "Instalar o AdGua
 | `/operador-encerrar` | Fecha o cartão: atualiza `ambiente.md`, registra lições e move para "Feito". |
 | `/operador-pausar` | Tira o cartão aberto de "Fazendo" sem fechar: volta para "A fazer" com "Onde parou" gravado. |
 | `/operador-cancelar` | Desiste do cartão aberto: pergunta o que desfazer e arquiva a pasta (nada é apagado). |
-| `/operador-configurar` | Mostra e muda as configurações da operação, como ligar ou desligar os cartões em paralelo. Vale para toda sessão. |
+| `/operador-configurar` | Mostra e muda as configurações da operação, como ligar ou desligar os cartões em paralelo e os módulos do core (eli5, verdade). Vale para toda sessão. |
 | `/operador-homologar` | Leva cartões de "Feito" para "Homologado". |
 | `/operador-ciclo-curto` | Trabalho pequeno, sem análise nem decisão, numa sessão só. |
 | `/operador-consultar` | Pergunta sobre a operação ou o ambiente, numa sessão à parte. Só lê. |
@@ -152,6 +152,7 @@ A skill `operador-midia` (não é comando: o gerente a carrega sozinho quando o 
 | `hooks/proteger-estrutura.sh` (cartões) | Nega cartão novo (ou pausado voltando) além do limite de "Cartões em paralelo"; com o limite acima de 1, nega editar o cartão que outra sessão editou há menos de 30 minutos e Write em quadro, `ambiente.md` e `historico.md`, e nega, sem perguntar, dois cartões abertos com alvo em comum (o gerente espera ou devolve o seu). |
 | `hooks/bloquear-segredos.sh` | Nega edição que escreve chave, token ou senha literal. |
 | `hooks/verificar-ambiente.sh` | Ao abrir a sessão: estrutura, `jq`, ferramenta pendente, `.git` copiado por engano. |
+| `hooks/core.sh` | Não é trava: ao abrir a sessão e quando um subagente começa, entrega os módulos do core ligados (veja "Core"). |
 | `settings.json` | Nega ler `parametros/` e `.env`; `ssh`, `scp` e `rsync` pedem confirmação; editar hooks, scripts, agentes e as permissões da operação também. |
 
 Limites conhecidos: as travas pegam o óbvio, não tudo. O "só leitura" do analista e do conferente no ambiente remoto é por instrução, não por trava. Escrita por shell que não cita o caminho (`cd operacao && ...`) não é pega. O hook de MCP reconhece a ação pelo nome da ferramenta (`send`, `create`, `delete`...): nome fora do padrão passa.
@@ -208,6 +209,45 @@ Como funciona, com o limite acima de 1:
 - **Quadro, `ambiente.md` e `historico.md`:** só mudam com Edit, trecho a trecho (o hook nega Write, que regravaria o arquivo inteiro a partir da cópia lida pela sessão). O Edit troca só o trecho dele e recusa quando o arquivo mudou depois da leitura; a sessão relê e refaz. Antes de cada gravação, a versão anterior vai para `operacao/.versoes/`.
 
 Não cobre: dois cartões que mexem em coisas que se afetam sem nome parecido em `Alvos:` (o hook compara palavras; a dependência fica a cargo do gerente, no briefing e no fim da análise); restart de um alvo de outro cartão escrito com outro nome (`postgresql@16-main` passa por `postgres`, `pg` não); cartão esperando não é protegido pelo hook contra outra sessão que o retome; uma sessão viva parada há mais de 30 minutos sem editar o cartão perde a vez para quem editar; conta secundária e subagentes continuam valendo para o cartão da sessão que os disparou.
+
+## Core: eli5 e verdade (opcional)
+
+O core é uma postura que vale em toda conversa da operação, sem você chamar comando. Cada módulo é um arquivo curto em `.claude/core/`:
+
+| Módulo | O que faz | Vale para |
+|---|---|---|
+| `eli5` | linguagem simples no que você lê: sem jargão, termo técnico explicado na hora, analogia só quando ajuda; comando, caminho e documento ficam exatos | o gerente |
+| `verdade` | veredito franco quando há algo para julgar, o fraco dito sem amaciar, fato separado de opinião | o gerente e os subagentes, também na conta secundária |
+
+Liga e desliga com `/operador-configurar` (ex.: `/operador-configurar eli5 sim`), que grava em `operacao/docs/operacao.md`, na seção "Configurações":
+
+```
+- eli5: sim
+- verdade: sim
+```
+
+`sim` liga; `não` (ou sem a linha) desliga. A mudança vale a partir da próxima sessão: ao abrir (e de novo depois do `/compact`), o hook `core.sh` junta os módulos ligados, avisa numa linha (`Operador: core ligado (eli5 + verdade).`) e entrega cada um a quem ele diz em `vale-para:`. Nos subagentes da conta principal, o texto entra quando o subagente começa; na secundária, vai junto das instruções do papel (`bash .claude/bin/secundaria.sh instrucoes analista` mostra).
+
+- **Ajustar o texto só nesta operação:** grave `operacao/docs/core/<módulo>.md` no mesmo formato. Ele vence o do kit, e a atualização do kit não o toca. Um módulo que só existe ali também vale.
+- **Módulo novo para todas as operações:** um arquivo em `.claude/core/` do clone do kit, com `vale-para: gerente` ou `vale-para: todos` no topo.
+- **Para uma resposta só,** fora do core, continue usando as suas skills (`/eli5`, `/verdade`). Um comando chamado na mensagem (ex.: `/brainstorm`) manda no formato da resposta; as regras do `CLAUDE.md` e as travas vencem os módulos.
+
+Limite: postura é pedido, não trava. Numa conversa longa o modelo pode esquecer; diga no chat ou abra uma sessão nova.
+
+## Painel
+
+No app desktop (aba Code), a operação mostra uma barra acima do prompt:
+
+```
+configurações: [on] eli5 · [on] verdade · [off] paralelo            turno 29 · contexto 47%
+processar dados: conta secundária (CLI) · modelos: padrão do operador
+```
+
+- **configurações:** os módulos do core e o paralelo, lidos de `operacao/docs/operacao.md`.
+- **processar dados:** onde rodam os subagentes e quais modelos, do setup salvo em "Motores" de `operacao/docs/ferramentas.md`. Sem setup salvo: "a definir no /operador-iniciar".
+- **turno e contexto:** o contexto é a porcentagem real que o app calcula. Fica amarelo a partir de 50% e vermelho a partir de 75%: hora de `/operador-pausar` ou `/operador-encerrar` e abrir outra sessão.
+
+A barra é um mod em `.claude/skills/operador-painel/`, que o app carrega sozinho por estar na pasta de skills do projeto. Ela só mostra; quem muda é o `/operador-configurar`. Atualiza ao abrir a sessão e ao fim de cada resposta. Usa a API de mods do app, que ainda muda entre versões: se uma atualização a quebrar, a barra some e o resto do kit segue igual.
 
 ## Conta secundária (opcional)
 
@@ -279,6 +319,7 @@ Feche as sessões do Claude Code da operação e rode o instalador apontando par
 ```bash
 bash .claude/bin/testar-hooks.sh   # as travas (roda também dentro de uma operação)
 bash testar-instalar.sh            # o instalador (só no clone do kit)
+claude plugin test .claude/skills/operador-painel   # a barra do painel, no terminal e no app
 ```
 
 Rodam numa pasta temporária, sem tocar no kit nem numa operação real.

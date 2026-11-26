@@ -55,7 +55,7 @@ Só o gerente edita. Uma linha por cartão; o detalhe fica na pasta dele.
 
 ## operacao/docs/operacao.md
 
-"Configurações" guarda o que o usuário liga e desliga com `/operador-configurar`. "Cartões em paralelo" diz quantos cartões podem ficar abertos ao mesmo tempo, cada um numa sessão do Claude Code: `não` = um por vez (o padrão, também sem a linha), `sim` = sem limite, número = o limite. Operação antiga com a linha em "Limites" continua valendo; o `/operador-configurar` a move.
+"Configurações" guarda o que o usuário liga e desliga com `/operador-configurar`. "Cartões em paralelo" diz quantos cartões podem ficar abertos ao mesmo tempo, cada um numa sessão do Claude Code: `não` = um por vez (o padrão, também sem a linha), `sim` = sem limite, número = o limite. Operação antiga com a linha em "Limites" continua valendo; o `/operador-configurar` a move. `eli5` e `verdade` ligam (`sim`) ou desligam (`não`, também sem a linha) os módulos do core, que o hook `core.sh` entrega ao abrir a sessão (veja o `/operador-configurar`).
 
 ```markdown
 # Operação
@@ -77,10 +77,26 @@ Atualizado: AAAA-MM-DD
 
 ## Configurações
 - Cartões em paralelo: não
+- eli5: sim
+- verdade: sim
 
 ## Como o usuário gosta de trabalhar
 - <preferências que valem para todo cartão: tom, formato de relatório, horários, nível de detalhe>
 ```
+
+## operacao/docs/core/<módulo>.md
+
+Opcional: a versão desta operação de um módulo do core. Vence `.claude/core/<módulo>.md`, e a atualização do kit não a toca; um módulo que só existe aqui também vale. Liga com a linha `- <módulo>: sim` em "Configurações".
+
+```markdown
+---
+vale-para: gerente | todos
+---
+- <regra de postura, curta, uma por linha>
+- <quando a regra não se aplica>
+```
+
+`gerente`: só a conversa com o usuário. `todos`: também os subagentes, inclusive na conta secundária. Sem a linha `vale-para`, vale só para o gerente.
 
 ## operacao/docs/ambiente.md
 

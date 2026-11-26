@@ -241,6 +241,25 @@ A=$(bash "$K/.claude/bin/novo-id.sh"); B=$(bash "$K/.claude/bin/novo-id.sh")
 if [ "$A" = 103 ] && [ "$B" = 104 ]; then ok "novo-id reserva números seguidos sem repetir"; else falha "novo-id reserva números seguidos sem repetir (veio $A e $B)"; fi
 rm -rf "$K/operacao/cartoes" "$K/operacao/.ids" "$K/operacao/docs/operacao.md"
 
+cp -r "$KIT/.claude/core" "$K/.claude/"
+core() { CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/core.sh" "$@"; }
+if [ -z "$(core sessao)" ]; then ok "core: sem operacao.md, não injeta nada"; else falha "core: sem operacao.md, não injeta nada"; fi
+printf '# Operação\n\n## Configurações\n- eli5: sim\n- Verdade: Sim\n' > "$K/operacao/docs/operacao.md"
+S=$(core sessao)
+if grep -q '## eli5' <<< "$S" && grep -q '## verdade' <<< "$S" && grep -q 'core ligado (eli5 + verdade)' <<< "$S"; then ok "core: o gerente recebe os módulos ligados e o aviso"; else falha "core: o gerente recebe os módulos ligados e o aviso"; fi
+S=$(core subagente)
+if grep -q '## verdade' <<< "$S" && ! grep -q '## eli5' <<< "$S"; then ok "core: subagente recebe só o que vale para todos"; else falha "core: subagente recebe só o que vale para todos"; fi
+if [ -z "$(OPERADOR_PAPEL=sub core sessao)" ]; then ok "core: na conta secundária o hook de sessão fica calado"; else falha "core: na conta secundária o hook de sessão fica calado"; fi
+printf '# Operação\n\n## Configurações\n- eli5: não\n- verdade: sim\n' > "$K/operacao/docs/operacao.md"
+if core sessao | grep -q '## eli5'; then falha "core: módulo com não fica de fora"; else ok "core: módulo com não fica de fora"; fi
+mkdir -p "$K/operacao/docs/core"
+printf -- '---\nvale-para: todos\n---\n- VERDADE-DA-OPERACAO\n' > "$K/operacao/docs/core/verdade.md"
+if core texto todos | grep -q VERDADE-DA-OPERACAO; then ok "core: a versão da operação vence a do kit"; else falha "core: a versão da operação vence a do kit"; fi
+if command -v jq >/dev/null 2>&1; then
+  if core sessao | jq -e '.hookSpecificOutput.additionalContext | contains("VERDADE-DA-OPERACAO")' >/dev/null; then ok "core: a saída do hook é JSON válido"; else falha "core: a saída do hook é JSON válido"; fi
+fi
+rm -rf "$K/operacao/docs/core" "$K/operacao/docs/operacao.md"
+
 if command -v jq >/dev/null 2>&1; then
   P="$BASE/principal"
   mkdir -p "$P" "$K/.claude/bin" "$K/.claude/agents"
@@ -273,6 +292,14 @@ if command -v jq >/dev/null 2>&1; then
   else
     falha "secundária recebe a regra global, a do kit e o papel"
   fi
+  printf '# Operação\n\n## Configurações\n- eli5: sim\n- verdade: sim\n' > "$K/operacao/docs/operacao.md"
+  I=$(sec instrucoes analista)
+  if printf '%s' "$I" | grep -q '## verdade' && ! printf '%s' "$I" | grep -q '## eli5'; then
+    ok "secundária recebe o verdade do core, sem o eli5"
+  else
+    falha "secundária recebe o verdade do core, sem o eli5"
+  fi
+  rm -f "$K/operacao/docs/operacao.md"
   if sec rodar executor </dev/null 2>/dev/null; then falha "executor não roda na secundária"; else ok "executor não roda na secundária"; fi
 
 fi
