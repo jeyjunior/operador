@@ -10,7 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/comum.sh"
 
 OPERACAO_MD="$RAIZ/$PASTA_OPERACAO/docs/operacao.md"
 FERRAMENTAS_MD="$RAIZ/$PASTA_OPERACAO/docs/ferramentas.md"
-CHAVES=("clear|não" "truth|não" "Cartões em paralelo|não" "Subagentes|app" "Ordem das contas|todas as contas logadas"
+CHAVES=("clear|não" "truth|não" "Cartões em paralelo|não" "Subagentes|app" "Ordem das contas|claude, depois as demais logadas"
   "Se a CLI falhar|perguntar" "Modelos|padrão" "Conferência|ask")
 
 resumo() {
