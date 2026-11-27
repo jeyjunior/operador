@@ -77,17 +77,46 @@ ler_entrada() {
 }
 
 # O Claude Code só envia agent_id quando a ferramenta é chamada de dentro de um subagente.
-# Papel rodado na conta secundária é uma sessão própria, sem agent_id: secundaria.sh marca com OPERADOR_PAPEL.
+# Papel rodado pelo cli é uma sessão própria, sem agent_id: cli.sh marca com OPERADOR_PAPEL.
 eh_subagente() { [ "${OPERADOR_PAPEL:-}" = sub ] || [ -n "$AGENTE_ID" ]; }
 eh_executor() { [ "${OPERADOR_PAPEL:-}" != sub ] && [ "$AGENTE_TIPO" = operador-sub-executor ]; }
 
-# Quantos cartões podem ficar abertos ao mesmo tempo: linha "Cartões em paralelo: N | sim | não" de operacao/docs/operacao.md.
+# Configuração da operação: as linhas "- chave: valor" de "## Configurações" em operacao/docs/operacao.md.
+# Operação antiga: o que faltar ali vem de "## Motores" de ferramentas.md; sem a seção, do arquivo inteiro.
+secao_do_arquivo() {
+  [ -f "$1" ] || return 0
+  awk -v alvo="$2" 'BEGIN { IGNORECASE = 1 } $0 ~ "^##[[:space:]]+" alvo { m = 1; next } /^##[[:space:]]/ { m = 0 } m' "$1" | tr -d '\r'
+}
+
+tem_secao_configuracoes() {
+  grep -qiE '^##[[:space:]]+Configura' "$RAIZ/$PASTA_OPERACAO/docs/operacao.md" 2>/dev/null
+}
+
+config_linha() {
+  local chave=$1 linha=""
+  linha=$(secao_do_arquivo "$RAIZ/$PASTA_OPERACAO/docs/operacao.md" Configura | grep -i -m1 -E "^[[:space:]]*-[[:space:]]*${chave}[[:space:]]*:" || true)
+  [ -n "$linha" ] || linha=$(secao_do_arquivo "$RAIZ/$PASTA_OPERACAO/docs/ferramentas.md" Motores | grep -i -m1 -E "^[[:space:]]*-?[[:space:]]*${chave}[[:space:]]*:" || true)
+  if [ -z "$linha" ] && ! tem_secao_configuracoes; then
+    linha=$(tr -d '\r' < "$RAIZ/$PASTA_OPERACAO/docs/operacao.md" 2>/dev/null | grep -i -m1 -E "^[[:space:]]*-?[[:space:]]*${chave}[[:space:]]*:" || true)
+  fi
+  printf '%s' "$linha"
+}
+
+# Valor de uma configuração, sem a anotação final entre parênteses ("sim (usuário, 2026-11-26)" vira "sim").
+config_valor() {
+  local linha
+  linha=$(config_linha "$1")
+  [ -n "$linha" ] || return 1
+  printf '%s' "${linha#*:}" | sed 's/^[[:space:]]*//; s/[[:space:]]*([^)]*)[[:space:]]*$//; s/[[:space:]]*$//; s/`//g'
+}
+
+# Quantos cartões podem ficar abertos ao mesmo tempo: "Cartões em paralelo: N | sim | não".
 # "sim" = sem limite (99). Sem a linha, ou com "não", 1 (um por vez).
 limite_paralelo() {
-  local linha n
-  linha=$(grep -m1 -iE 'cart(õ|o)es em paralelo' "$RAIZ/$PASTA_OPERACAO/docs/operacao.md" 2>/dev/null)
-  if [[ $linha =~ :[^0-9[:alpha:]]*([0-9]+) ]]; then n=${BASH_REMATCH[1]}
-  elif [[ $linha =~ :[^[:alpha:]]*[Ss][Ii][Mm] ]]; then n=99
+  local valor n
+  valor=$(config_valor 'cart(õ|o)es em paralelo' || true)
+  if [[ $valor =~ ^[^0-9[:alpha:]]*([0-9]+) ]]; then n=${BASH_REMATCH[1]}
+  elif [[ $valor =~ ^[^[:alpha:]]*[Ss][Ii][Mm] ]]; then n=99
   fi
   printf '%s' "${n:-1}"
 }
@@ -161,14 +190,20 @@ json_texto() {
   printf '%s' "$s"
 }
 
+json_linhas() {
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\r'/}; s=${s//$'\t'/ }; s=${s//$'\n'/\\n}
+  printf '%s' "$s"
+}
+
 negar_ferramenta() {
   printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "%s"}}\n' "$(json_texto "$1")"
   exit 0
 }
 
-# Na conta secundária (claude -p) ninguém responde: perguntar vira negar.
+# Na CLI (claude -p) ninguém responde: perguntar vira negar.
 perguntar_ferramenta() {
-  [ "${OPERADOR_PAPEL:-}" = sub ] && negar_ferramenta "$1 (Na conta secundária não há quem confirme.)"
+  [ "${OPERADOR_PAPEL:-}" = sub ] && negar_ferramenta "$1 (Papel rodando na CLI: não há quem confirme.)"
   printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "%s"}}\n' "$(json_texto "$1")"
   exit 0
 }

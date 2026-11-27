@@ -13,9 +13,9 @@ Esta sessão é o **gerente** (veja "Papéis" no `CLAUDE.md`). Use os modelos de
 
 ## 1. Descobrir onde a operação está
 
-Se já existe `operacao/docs/operacao.md`, abra com uma linha dos módulos do core ligados em `## Configurações` (ex.: `Core: eli5 + verdade`, ou `Core: desligado`); quem muda é o usuário, com `/operador-configurar`.
+Se já existe `operacao/docs/operacao.md`, abra com a configuração numa linha (`bash .claude/hooks/config.sh resumo`, encurtada: core, paralelo, subagentes, modelos, conferência) e uma pergunta só: "Deseja alterar as configurações?". Sim: siga `.claude/skills/operador-configurar/SKILL.md` e depois volte aqui. Não: siga com o que está salvo (o que falta usa o padrão). Daí em diante não pergunte o que está configurado: antes de cada decisão regida por ela (disparo de subagente, conferência), leia de novo a configuração, que o usuário pode mudar a qualquer hora.
 
-Antes do primeiro disparo de subagente da sessão (e não antes), leia e siga `.claude/skills/operador-iniciar/motores.md` (conta, modelos e "Disparo de um papel"). Consulta não dispara; cartão retomado com linha `Motores:` não pergunta, mas o disparo segue o mesmo arquivo. Siga o primeiro caso que valer:
+Todo disparo de subagente segue "Disparo de um papel" em `.claude/skills/operador-iniciar/motores.md` (lugar, modelos, MCP no cli). Siga o primeiro caso que valer:
 
 1. **Não existe `operacao/QUADRO.md`:** operação nova. Leia e siga `.claude/skills/operador-iniciar/montar.md`.
 2. **Há cartão em "Fazendo" e o limite já foi atingido** (com o paralelo desligado, basta um): com um só, leia `<cartao>/cartao.md` e retome por "Onde parou" e pelo `Status` (passo 4 em diante). Com mais de um, mostre cada um numa linha (número, título, "Onde parou" e a hora dele) e pergunte qual esta sessão retoma: o de outra sessão ainda aberta não se retoma ("Onde parou" atualizado há menos de 30 minutos é sinal de sessão viva; o hook nega editar o cartão dela). Diga de onde está retomando. Ao retomar, se "Execução" passa de umas 40 linhas, mova as linhas antigas para `<cartao>/entregas/execucao-anterior.md` e deixe uma linha apontando o arquivo. Pedido novo vai para o Backlog. Se o usuário quer trocar de trabalho antes de terminar, ofereça `/operador-pausar`.
@@ -38,7 +38,7 @@ Antes do primeiro disparo de subagente da sessão (e não antes), leia e siga `.
 
 ## 4. Análise
 
-**Com fluxo:** siga os passos dele no lugar dos passos 4, 6 e 7. Cada papel é um subagente `general-purpose` (ou `geral` na conta secundária, veja "Disparo de um papel" em `motores.md`) com o texto do papel, os caminhos de `operacao/docs/operacao.md`, `ambiente.md` e `<cartao>`, e a regra: "grave só em `<cartao>/entregas/`; não converse com o usuário: se algo fugir do pedido, pare e devolva". Em cada ⏸, mostre o resultado ao usuário e espere. Grave o resumo de cada passo em "Execução". Se o fluxo altera algo fora de `operacao/` (publicar, mover cartão do Trello, mudar o servidor), escreva antes o passo 5 só com essas ações (backup e desfazer) e peça o ok; durante os passos do fluxo, o `Status` fica `execução`. Publicar, enviar, apagar e gastar seguem pedindo ok específico.
+**Com fluxo:** siga os passos dele no lugar dos passos 4, 6 e 7. Cada papel é um subagente `general-purpose` (ou `geral` no cli, veja "Disparo de um papel" em `motores.md`) com o texto do papel, os caminhos de `operacao/docs/operacao.md`, `ambiente.md` e `<cartao>`, e a regra: "grave só em `<cartao>/entregas/`; não converse com o usuário: se algo fugir do pedido, pare e devolva". Em cada ⏸, mostre o resultado ao usuário e espere. Grave o resumo de cada passo em "Execução". Se o fluxo altera algo fora de `operacao/` (publicar, mover cartão do Trello, mudar o servidor), escreva antes o passo 5 só com essas ações (backup e desfazer) e peça o ok; durante os passos do fluxo, o `Status` fica `execução`. Publicar, enviar, apagar e gastar seguem pedindo ok específico.
 
 **Sem fluxo:** dispare o analista (veja "Disparo de um papel" em `motores.md`) com:
 
@@ -58,7 +58,7 @@ Revise antes de mostrar: nada "a definir", cada ação verificável, critério d
 
 ## 6. Execução
 
-Mude o `Status` para `execução` e dispare o subagente `operador-sub-executor`, sempre na principal (veja "Disparo de um papel" em `motores.md` para o modelo), com:
+Mude o `Status` para `execução` e dispare o subagente `operador-sub-executor`, sempre no app (veja "Disparo de um papel" em `motores.md` para o modelo), com:
 
 > Cartão #NNN. Execute o "Plano" de `<cartao>/cartao.md`, na ordem. Antes de cada ação que altera algo, salve o backup em `<cartao>/backups/`. Gere os arquivos de resultado em `<cartao>/entregas/`. Não faça nada fora do plano. Se algo der diferente do esperado, pare e devolva. Devolva, por ação: feito ou não, o comando e o trecho da saída, o backup e como desfazer.
 
@@ -68,11 +68,11 @@ Grave o retorno em "Execução" e em "Alterações". Cada alteração entra na h
 
 ## 7. Conferência
 
-Pergunte se o usuário quer conferência. Se sim, dispare o conferente (veja "Disparo de um papel" em `motores.md`) com:
+Leia `- Conferência:` na configuração agora. `always`: dispare o conferente sem perguntar. `ask` (ou sem a linha): pergunte se o usuário quer conferência. `never`: não dispare, exceto em cartão crítico (`Alvos:` ou plano tocando DNS, firewall, acesso ou dados de pessoas), em que o conferente roda mesmo assim: diga isso numa linha. Para disparar, veja "Disparo de um papel" em `motores.md`, com:
 
 > Cartão #NNN. Leia `<cartao>/cartao.md`. Confira cada critério de "Pronto quando" no ambiente real, só com leitura. Confira se cada alteração tem backup e jeito de desfazer registrados. Devolva um critério por linha: ok ou falhou, com a evidência.
 
-Grave em "Conferência". Falha: volte ao passo 5 ou 6 com o usuário. Sem conferência, registre "dispensada pelo usuário" e o que o próprio executor mostrou.
+Grave em "Conferência". Falha: volte ao passo 5 ou 6 com o usuário. Sem conferência, registre o motivo ("dispensada pelo usuário" ou "Conferência: never") e o que o próprio executor mostrou.
 
 Mude o `Status` para `conferência` e indique `/operador-encerrar`.
 

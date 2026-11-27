@@ -255,7 +255,7 @@ atualizar() {
   autoteste
 }
 
-principal() {
+rodar_instalador() {
   local pai nome sugerida
   command -v git >/dev/null 2>&1 || parar "falta o git (Git for Windows): ele dá o bash e reconhece as versões do kit."
   if [ $# -eq 0 ]; then
@@ -280,4 +280,4 @@ principal() {
   instalar_novo
 }
 
-principal "$@"
+rodar_instalador "$@"

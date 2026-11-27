@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hook PreToolUse (mcp__.*): ferramenta de MCP que escreve (enviar, publicar, criar, mover, apagar...).
-#   analista, conferente, papéis de fluxo e conta secundária: negado.
+#   analista, conferente, papéis de fluxo e papéis rodados por CLI: negado.
 #   gerente e executor: o usuário confirma cada chamada (o "ok específico" do CLAUDE.md).
 # A ação é lida do último trecho do nome (mcp__servidor__acao). Ferramentas do próprio app ficam de fora.
 

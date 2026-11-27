@@ -72,7 +72,7 @@ Um cartão é **uma tarefa inteira**, com começo, meio e fim. "Instalar o AdGua
 | `/operador-encerrar` | Fecha o cartão: atualiza `ambiente.md`, registra lições e move para "Feito". |
 | `/operador-pausar` | Tira o cartão aberto de "Fazendo" sem fechar: volta para "A fazer" com "Onde parou" gravado. |
 | `/operador-cancelar` | Desiste do cartão aberto: pergunta o que desfazer e arquiva a pasta (nada é apagado). |
-| `/operador-configurar` | Mostra e muda as configurações da operação, como ligar ou desligar os cartões em paralelo e os módulos do core (eli5, verdade). Vale para toda sessão. |
+| `/operador-configurar` | Mostra e muda a configuração da operação: core (clear, truth), cartões em paralelo, onde rodam os subagentes (app ou cli), modelos e conferência. Vale na hora, para toda sessão. |
 | `/operador-homologar` | Leva cartões de "Feito" para "Homologado". |
 | `/operador-ciclo-curto` | Trabalho pequeno, sem análise nem decisão, numa sessão só. |
 | `/operador-consultar` | Pergunta sobre a operação ou o ambiente, numa sessão à parte. Só lê. |
@@ -146,13 +146,14 @@ A skill `operador-midia` (não é comando: o gerente a carrega sozinho quando o 
 | Trava | O que faz |
 |---|---|
 | `hooks/proteger-estrutura.sh` | Nada solto no Root; `parametros/` negado; subagente só grava em `entregas/` e `backups/` do cartão (caminho com `..` resolvido antes). Fora da operação, só o executor grava, e nunca na configuração do Claude, em `~/.ssh` ou em outra operação. |
-| `hooks/bloquear-comandos.sh` | Nega comandos destrutivos (inclusive dentro de `ssh "..."`), apagar em `operacao/`, escrever no quadro, em `docs/` ou em `cartao.md` por shell, tocar em `parametros/` e agendar tarefa no Windows. Pede confirmação para o que pode trancar ou derrubar um servidor (`ufw`, `iptables`, `reboot`, `shutdown`, remover o `openssh`) ; com cartão de outra sessão aberto, nega o reboot/firewall e o restart de um alvo dela (`systemctl restart`, `docker stop`) mandando esperar; na conta secundária, nega o que pediria confirmação. |
-| `hooks/proteger-mcp.sh` | Ferramenta de MCP que escreve (enviar, publicar, criar, mover, apagar): você confirma cada chamada do gerente e do executor; os outros papéis e a conta secundária não usam. |
+| `hooks/bloquear-comandos.sh` | Nega comandos destrutivos (inclusive dentro de `ssh "..."`), apagar em `operacao/`, escrever no quadro, em `docs/` ou em `cartao.md` por shell, tocar em `parametros/` e agendar tarefa no Windows. Pede confirmação para o que pode trancar ou derrubar um servidor (`ufw`, `iptables`, `reboot`, `shutdown`, remover o `openssh`) ; com cartão de outra sessão aberto, nega o reboot/firewall e o restart de um alvo dela (`systemctl restart`, `docker stop`) mandando esperar; num papel rodado por CLI, nega o que pediria confirmação. |
+| `hooks/proteger-mcp.sh` | Ferramenta de MCP que escreve (enviar, publicar, criar, mover, apagar): você confirma cada chamada do gerente e do executor; os outros papéis e os papéis rodados por CLI não usam. |
 | `hooks/versionar.sh` | Guarda a versão anterior de cada `.md` de `operacao/` em `operacao/.versoes/` antes da edição. |
 | `hooks/proteger-estrutura.sh` (cartões) | Nega cartão novo (ou pausado voltando) além do limite de "Cartões em paralelo"; com o limite acima de 1, nega editar o cartão que outra sessão editou há menos de 30 minutos e Write em quadro, `ambiente.md` e `historico.md`, e nega, sem perguntar, dois cartões abertos com alvo em comum (o gerente espera ou devolve o seu). |
 | `hooks/bloquear-segredos.sh` | Nega edição que escreve chave, token ou senha literal. |
 | `hooks/verificar-ambiente.sh` | Ao abrir a sessão: estrutura, `jq`, ferramenta pendente, `.git` copiado por engano. |
 | `hooks/core.sh` | Não é trava: ao abrir a sessão e quando um subagente começa, entrega os módulos do core ligados (veja "Core"). |
+| `hooks/config.sh` | Não é trava: o leitor único da configuração (`valor`, `resumo`, `modelos`). Como hook, entrega a configuração ao gerente ao abrir a sessão e de novo quando o usuário a muda (veja "Configuração"). |
 | `settings.json` | Nega ler `parametros/` e `.env`; `ssh`, `scp` e `rsync` pedem confirmação; editar hooks, scripts, agentes e as permissões da operação também. |
 
 Limites conhecidos: as travas pegam o óbvio, não tudo. O "só leitura" do analista e do conferente no ambiente remoto é por instrução, não por trava. Escrita por shell que não cita o caminho (`cd operacao && ...`) não é pega. O hook de MCP reconhece a ação pelo nome da ferramenta (`send`, `create`, `delete`...): nome fora do padrão passa.
@@ -187,6 +188,40 @@ Se o `instalar.cmd` disser que não achou o Git: instale o Git for Windows (http
 
 O gerente descobre, durante a análise, se falta alguma ferramenta (MCP do Trello, acesso SSH, API de imagem). Ele pesquisa e propõe; **você liga**: faz o login do conector, coloca a chave no lugar dela e aprova a mudança em `.mcp.json`. A ferramenta fica registrada em `operacao/docs/ferramentas.md` com o status, e o kit avisa ao abrir a sessão enquanto ela estiver pendente.
 
+## Configuração
+
+Tudo o que você liga, desliga ou escolhe na operação fica num lugar só: a seção "Configurações" de `operacao/docs/operacao.md`. Muda com `/operador-configurar`, a qualquer hora, inclusive no meio de um cartão.
+
+```
+## Configurações
+- clear: sim
+- truth: sim
+- Cartões em paralelo: não
+- Subagentes: cli
+- Ordem das contas: secundaria, claude
+- Se a CLI falhar: perguntar
+- Modelos: padrão
+- Conferência: ask
+```
+
+| Linha | Valores | Padrão (sem a linha) |
+|---|---|---|
+| `clear`, `truth` | `sim` · `não` | `não` |
+| `Cartões em paralelo` | `não` · `sim` · número | `não` |
+| `Subagentes` | `app` · `cli` (automático) · `cli <conta>` · `perguntar` | `app` |
+| `Ordem das contas` | nomes separados por vírgula | as contas de `cli.sh contas` |
+| `Pasta da conta <nome>` | caminho (só quando foge de `~/.claude-<nome>`) | `~/.claude-<nome>` |
+| `Se a CLI falhar` | `perguntar` · `app` | `perguntar` |
+| `Modelos` | `padrão` · `setup` (com a tabela logo abaixo) | `padrão` |
+| `Conferência` | `always` · `ask` · `never` | `ask` |
+
+- **Global e na hora.** A configuração é da operação: vale para todas as sessões abertas e para toda conta. O gerente não pergunta o que está configurado; ele lê de novo antes de cada disparo de subagente e de cada conferência (`bash .claude/hooks/config.sh resumo`). Se você muda no meio de um cartão (a conta do cli estourou o limite e você troca para `app`), o próximo disparo já usa o valor novo; o que está rodando termina onde está.
+- **Aviso às sessões abertas.** O hook `config.sh` entrega a configuração ao gerente ao abrir a sessão e de novo na sua mensagem seguinte a uma mudança, junto com o core novo, para clear e truth valerem na hora.
+- **Ao abrir**, o `/operador-iniciar` mostra a configuração numa linha e pergunta só: "Deseja alterar as configurações?".
+- **Conferência `never`** não vale para cartão crítico (DNS, firewall, acesso, dados de pessoas): nesses o conferente roda mesmo assim.
+- **Só você muda.** O gerente nunca troca uma configuração sozinho.
+- **Operação antiga** com "Motores" em `ferramentas.md` continua valendo; o aviso de abertura lembra e o `/operador-configurar` leva os valores para "Configurações".
+
 ## Cartões em paralelo (opcional)
 
 Por padrão a operação tem **um cartão aberto por vez**: enquanto houver um em "Fazendo", nenhuma sessão abre outro. Para tocar duas ou mais tarefas ao mesmo tempo (no servidor: o banco de dados numa sessão, o log de desligamento em outra), rode `/operador-configurar` e ligue o paralelo. Ele grava em `operacao/docs/operacao.md`, na seção "Configurações":
@@ -208,25 +243,25 @@ Como funciona, com o limite acima de 1:
 - **Ações que afetam tudo** (reboot, firewall, acesso) com outro cartão aberto: o hook nega e o gerente espera. Parar ou reiniciar serviço (`systemctl restart`, `service ... stop`, `docker stop`) só é negado quando o comando cita um alvo de outro cartão aberto; o resto passa.
 - **Quadro, `ambiente.md` e `historico.md`:** só mudam com Edit, trecho a trecho (o hook nega Write, que regravaria o arquivo inteiro a partir da cópia lida pela sessão). O Edit troca só o trecho dele e recusa quando o arquivo mudou depois da leitura; a sessão relê e refaz. Antes de cada gravação, a versão anterior vai para `operacao/.versoes/`.
 
-Não cobre: dois cartões que mexem em coisas que se afetam sem nome parecido em `Alvos:` (o hook compara palavras; a dependência fica a cargo do gerente, no briefing e no fim da análise); restart de um alvo de outro cartão escrito com outro nome (`postgresql@16-main` passa por `postgres`, `pg` não); cartão esperando não é protegido pelo hook contra outra sessão que o retome; uma sessão viva parada há mais de 30 minutos sem editar o cartão perde a vez para quem editar; conta secundária e subagentes continuam valendo para o cartão da sessão que os disparou.
+Não cobre: dois cartões que mexem em coisas que se afetam sem nome parecido em `Alvos:` (o hook compara palavras; a dependência fica a cargo do gerente, no briefing e no fim da análise); restart de um alvo de outro cartão escrito com outro nome (`postgresql@16-main` passa por `postgres`, `pg` não); cartão esperando não é protegido pelo hook contra outra sessão que o retome; uma sessão viva parada há mais de 30 minutos sem editar o cartão perde a vez para quem editar; subagentes, inclusive os rodados por CLI, continuam valendo para o cartão da sessão que os disparou.
 
-## Core: eli5 e verdade (opcional)
+## Core: clear e truth (opcional)
 
 O core é uma postura que vale em toda conversa da operação, sem você chamar comando. Cada módulo é um arquivo curto em `.claude/core/`:
 
 | Módulo | O que faz | Vale para |
 |---|---|---|
-| `eli5` | linguagem simples no que você lê: sem jargão, termo técnico explicado na hora, analogia só quando ajuda; comando, caminho e documento ficam exatos | o gerente |
-| `verdade` | veredito franco quando há algo para julgar, o fraco dito sem amaciar, fato separado de opinião | o gerente e os subagentes, também na conta secundária |
+| `clear` | linguagem simples no que você lê: sem jargão, termo técnico explicado na hora, analogia só quando ajuda; comando, caminho e documento ficam exatos | o gerente |
+| `truth` | veredito franco quando há algo para julgar, o fraco dito sem amaciar, fato separado de opinião | o gerente e os subagentes, também os rodados pelo cli |
 
-Liga e desliga com `/operador-configurar` (ex.: `/operador-configurar eli5 sim`), que grava em `operacao/docs/operacao.md`, na seção "Configurações":
+Liga e desliga com `/operador-configurar` (ex.: `/operador-configurar clear sim`), que grava em `operacao/docs/operacao.md`, na seção "Configurações":
 
 ```
-- eli5: sim
-- verdade: sim
+- clear: sim
+- truth: sim
 ```
 
-`sim` liga; `não` (ou sem a linha) desliga. A mudança vale a partir da próxima sessão: ao abrir (e de novo depois do `/compact`), o hook `core.sh` junta os módulos ligados, avisa numa linha (`Operador: core ligado (eli5 + verdade).`) e entrega cada um a quem ele diz em `vale-para:`. Nos subagentes da conta principal, o texto entra quando o subagente começa; na secundária, vai junto das instruções do papel (`bash .claude/bin/secundaria.sh instrucoes analista` mostra).
+`sim` liga; `não` (ou sem a linha) desliga. A mudança vale na hora: na sessão em que você mudou e, nas outras sessões abertas, na sua mensagem seguinte (hook `config.sh`). Ao abrir (e de novo depois do `/compact`), o hook `core.sh` junta os módulos ligados, avisa numa linha (`Operador: core ligado (clear + truth).`) e entrega cada um a quem ele diz em `vale-para:`. Nos subagentes do app, o texto entra quando o subagente começa; no cli, vai junto das instruções do papel (`bash .claude/bin/cli.sh instrucoes analista` mostra).
 
 - **Ajustar o texto só nesta operação:** grave `operacao/docs/core/<módulo>.md` no mesmo formato. Ele vence o do kit, e a atualização do kit não o toca. Um módulo que só existe ali também vale.
 - **Módulo novo para todas as operações:** um arquivo em `.claude/core/` do clone do kit, com `vale-para: gerente` ou `vale-para: todos` no topo.
@@ -239,52 +274,55 @@ Limite: postura é pedido, não trava. Numa conversa longa o modelo pode esquece
 No app desktop (aba Code), a operação mostra uma barra acima do prompt:
 
 ```
-configurações: [on] eli5 · [on] verdade · [off] paralelo            turno 29 · contexto 47%
-processar dados: conta secundária (CLI) · modelos: padrão do operador
+Settings: ■ clear | ■ truth | ■ parallel                 turn 29 | context 47%
+Processing: CLI (auto)
+Models: default [sonnet | low, medium] [opus | high]
 ```
 
-- **configurações:** os módulos do core e o paralelo, lidos de `operacao/docs/operacao.md`.
-- **processar dados:** onde rodam os subagentes e quais modelos, do setup salvo em "Motores" de `operacao/docs/ferramentas.md`. Sem setup salvo: "a definir no /operador-iniciar".
-- **turno e contexto:** o contexto é a porcentagem real que o app calcula. Fica amarelo a partir de 50% e vermelho a partir de 75%: hora de `/operador-pausar` ou `/operador-encerrar` e abrir outra sessão.
+- **Settings:** os módulos do core e o paralelo (`parallel`, a linha "Cartões em paralelo"), lidos de `operacao/docs/operacao.md`. O quadrado fica verde quando está ligado e cinza quando está desligado.
+- **Processing:** onde rodam os subagentes (`App`, `CLI (auto)`, `CLI (<conta>)` ou `ask each time`), da linha `Subagentes` da configuração (sem a linha: `App`).
+- **Models:** `default` (o padrão do kit: sonnet low e medium, opus high quando o gerente sobe pelo risco) ou `custom` (o seu setup), seguido de cada modelo com os esforços usados, `[modelo | esforço, esforço]`, lidos da tabela de "Motores".
+- **turn e context:** o contexto é a porcentagem real que o app calcula. Fica amarelo a partir de 50% e vermelho a partir de 75%: hora de `/operador-pausar` ou `/operador-encerrar` e abrir outra sessão.
 
 A barra é um mod em `.claude/skills/operador-painel/`, que o app carrega sozinho por estar na pasta de skills do projeto. Ela só mostra; quem muda é o `/operador-configurar`. Atualiza ao abrir a sessão e ao fim de cada resposta. Usa a API de mods do app, que ainda muda entre versões: se uma atualização a quebrar, a barra some e o resto do kit segue igual.
 
-## Conta secundária (opcional)
+## Onde rodam os subagentes
 
-Se você tem uma segunda conta do Claude Code, o gerente pode rodar o analista, o conferente e os papéis de fluxo nela, pela CLI. A conta principal gasta só o pedido e o resumo; a leitura e o raciocínio pesados ficam na secundária.
+O gerente pode rodar o analista, o conferente e os papéis de fluxo em dois lugares:
 
-**Preparar, uma vez por máquina** (PowerShell):
+| Lugar | Como roda |
+|---|---|
+| **app** | subagente normal, dentro da sessão do gerente |
+| **cli** | `claude -p`, escondido; a resposta volta ao gerente. `cli` sozinho escolhe a conta sozinho; `cli conta1` fixa uma |
+
+No cli, a conta é uma pasta de login: `cli conta1` usa `~/.claude-conta1`, e `cli claude` usa `~/.claude`. Pode ser a mesma conta do app ou outra: o kit não distingue. Se a pasta foge desse padrão, a configuração ganha uma linha `- Pasta da conta <nome>: <pasta>`. Para ver as contas e se estão logadas: `bash .claude/bin/cli.sh contas`.
+
+**Automático (`Subagentes: cli`):** a cada papel, o `cli.sh` usa a primeira conta logada, na ordem da linha opcional `- Ordem das contas: secundaria, claude` (as demais vêm depois). Se a conta estourar o limite, perder o login ou for cobrar uso extra, ele passa sozinho para a próxima, desde que o papel não tenha gravado nada no cartão; se gravou, para e mostra o erro. O gerente registra em "Execução" a conta que rodou.
+
+Para logar uma conta numa pasta nova (PowerShell):
 
 ```powershell
-$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-secundaria"
+$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-conta1"
 claude
 ```
 
-Faça login com a conta secundária e saia com `/exit`. Para usar outra pasta, defina a variável de ambiente `OPERADOR_CONTA_CLI` com o caminho dela.
+Onde rodam e com quais modelos é configuração (veja "Configuração"): o gerente não pergunta a cada sessão. Quando nenhuma conta do cli serve, vale `Se a CLI falhar` (`perguntar` ou `app`).
 
-**Ao abrir uma sessão**, o `/operador-iniciar`:
+**Padrão do kit:** sonnet em tudo (baixo na pesquisa e na conferência, médio no resto). Sobe para opus alto quando há risco difícil de desfazer, mais de um caminho razoável ou um alvo crítico, e diz o motivo. No seu setup (`Modelos: setup`), o gerente usa exatamente a sua tabela e não sobe nada sozinho; num cartão crítico com haiku, avisa numa linha e segue.
 
-1. se há um setup salvo na operação, pergunta só se usa o salvo ou ajusta;
-2. confere se a secundária existe e está logada;
-3. **onde rodam os subagentes:** perguntar a cada um, na secundária durante todo o ciclo, ou só na principal;
-4. **modelos:** o padrão do operador, ou um setup seu, com modelo e esforço por tipo de tarefa (pesquisa, análise, execução, criação, conferência);
-5. oferece salvar para a operação.
+**MCP no cli:** antes de disparar um papel que precisa de MCP, o gerente roda `cli.sh conta <nome> mcp` (sem tokens). Se o MCP faltar, ele pergunta: você habilita naquela conta e ele espera, o papel roda no app, ou o passo é abortado (o cartão fica onde está). No cli, o MCP é liberado só para leitura.
 
-**Padrão do operador:** sonnet em tudo (baixo na pesquisa e na conferência, médio no resto). Sobe para opus alto quando há risco difícil de desfazer, mais de um caminho razoável ou um alvo crítico, e diz o motivo. No seu setup, o gerente não sobe nada sozinho: pergunta antes.
-
-**MCP na secundária:** antes de disparar um papel que precisa de MCP, o gerente roda `secundaria.sh mcp` (sem tokens). Se o MCP faltar, ele pergunta: você habilita na secundária e ele espera, o papel roda na principal, ou o passo é abortado (o cartão fica onde está). Lá, o MCP é liberado só para leitura.
-
-A cada papel, o kit entrega à secundária as suas regras globais (`~/.claude/CLAUDE.md` e os hooks de `~/.claude/settings.json`), o `CLAUDE.md` e as rules da operação, as travas da operação e o texto do papel. Nada é gravado na pasta da secundária. Para ver o que vai em cada chamada: `bash .claude/bin/secundaria.sh regras` e `bash .claude/bin/secundaria.sh instrucoes analista`.
+A cada papel, o kit entrega ao cli as suas regras globais (`~/.claude/CLAUDE.md` e os hooks de `~/.claude/settings.json`), o `CLAUDE.md` e as rules da operação, as travas da operação e o texto do papel. Nada é gravado na pasta de login. Para ver o que vai em cada chamada: `bash .claude/bin/cli.sh regras` e `bash .claude/bin/cli.sh instrucoes analista`.
 
 **O que roda onde:**
 
 | Papel | Onde |
 |---|---|
-| Analista, conferente, papéis de fluxo (inclusive lendo Trello ou Notion) | secundária, se escolhida e se ela tiver o MCP |
-| Executor | sempre principal (a CLI não pede confirmação no meio) |
-| Papel que escreve por MCP (mover cartão, criar página) | sempre principal |
+| Analista, conferente, papéis de fluxo (inclusive lendo Trello ou Notion) | o lugar escolhido (no cli, se a conta tiver o MCP) |
+| Executor | sempre app (o cli não pede confirmação no meio) |
+| Papel que escreve por MCP (mover cartão, criar página) | sempre app |
 
-Na secundária, o papel roda com as travas da operação e só grava em `entregas/` e `backups/` do cartão. Requer `jq`.
+No cli, o papel roda com as travas da operação e só grava em `entregas/` e `backups/` do cartão. Requer `jq`.
 
 ## Atualizar o kit numa operação
 
@@ -309,7 +347,7 @@ Feche as sessões do Claude Code da operação e rode o instalador apontando par
 
 ## Personalização
 
-- **Permissões e hooks da operação**: no `.claude/settings.json` (a atualização mescla e preserva) ou no `.claude/settings.local.json` (nunca é tocado). Os dois somam às regras do kit, inclusive na conta secundária. Uma operação de servidor pode liberar `ssh` sem confirmação: `{"permissions": {"allow": ["Bash(ssh casa *)"]}}`.
+- **Permissões e hooks da operação**: no `.claude/settings.json` (a atualização mescla e preserva) ou no `.claude/settings.local.json` (nunca é tocado). Os dois somam às regras do kit, inclusive nos papéis rodados por CLI. Uma operação de servidor pode liberar `ssh` sem confirmação: `{"permissions": {"allow": ["Bash(ssh casa *)"]}}`.
 - **`.claude/rules/`**: regras da operação (o `operacao.md` é criado pelo `/operador-iniciar`).
 - Modelos, skills e agentes do kit: prefira mudar no clone do kit (chega a todas as operações) e, na operação, anotar "Levar ao kit: <o quê>" no Backlog. Se editar na própria operação, a atualização não perde o texto: ele vai para `.claude/rules/kit-migrado.md` e para a cópia.
 - **Nomes**: skills do kit usam `operador-<comando>`; subagentes, `operador-sub-<papel>`. Isso evita conflito com skills de outros projetos.
