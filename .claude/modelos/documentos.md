@@ -80,6 +80,7 @@ Atualizado: AAAA-MM-DD
 - truth: sim
 - Cartões em paralelo: não
 - Subagentes: app
+- Ordem das contas:
 - Se a CLI falhar: perguntar
 - Modelos: padrão
 - Conferência: ask

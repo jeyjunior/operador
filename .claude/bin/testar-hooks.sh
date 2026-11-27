@@ -372,6 +372,13 @@ FALSO
   echo oi | FALSO_GRAVA="$K/operacao/cartoes/001-x/entregas/parcial.md" fc auto rodar geral >/dev/null 2>&1; RC=$?
   if [ "$RC" = 4 ]; then ok "cli.sh auto não troca de conta se o papel já gravou no cartão"; else falha "cli.sh auto não troca de conta se o papel já gravou no cartão"; fi
   if [ "$(fc auto conta)" = conta1 ]; then ok "cli.sh auto conta segue a Ordem das contas"; else falha "cli.sh auto conta segue a Ordem das contas"; fi
+  printf '# Operação\n\n## Configurações\n- Subagentes: cli\n- Ordem das contas:\n' > "$K/operacao/docs/operacao.md"
+echo oi | fc auto rodar geral >/dev/null 2>&1; RC=$?
+if [ "$RC" = 3 ] && ! fc auto conta >/dev/null 2>&1; then ok "cli.sh auto não roda com a Ordem das contas vazia"; else falha "cli.sh auto não roda com a Ordem das contas vazia"; fi
+if [[ $(cfg resumo) == *"Ordem das contas: vazia"* ]]; then ok "config: Ordem das contas vazia aparece como vazia"; else falha "config: Ordem das contas vazia aparece como vazia"; fi
+printf '# Operação\n\n## Configurações\n- Subagentes: cli\n- Ordem das contas: conta1\n' > "$K/operacao/docs/operacao.md"
+echo oi | fc auto rodar geral >/dev/null 2>&1; RC=$?
+if [ "$RC" = 3 ]; then ok "cli.sh auto usa só as contas da Ordem"; else falha "cli.sh auto usa só as contas da Ordem"; fi
   rm -rf "$K/operacao/cartoes/001-x"
   rm -f "$K/operacao/docs/operacao.md"
   rm -f "$K/operacao/docs/ferramentas.md"
