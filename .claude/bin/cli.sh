@@ -6,11 +6,11 @@
 #      bash .claude/bin/cli.sh conta <nome> mcp              (MCPs que a conta enxerga e se estão conectados)
 #      bash .claude/bin/cli.sh conta <nome> rodar <analista|conferente|geral> [--model M] [--effort E] [ferramenta...] < prompt
 #      bash .claude/bin/cli.sh auto conta                     (a conta que o modo automático usaria agora)
-#      bash .claude/bin/cli.sh auto rodar <papel> [...] < prompt   (primeira conta logada; no limite, login ou
+#      bash .claude/bin/cli.sh auto rodar <papel> [...] < prompt   (primeira conta logada da Ordem; no limite, login ou
 #                                                          cobrança, passa à próxima se o papel não gravou nada)
 #      bash .claude/bin/cli.sh regras | instrucoes <papel>   (o que a chamada recebe, para conferir)
 # Saída: 0 ok (a resposta do papel), 1 outro erro, 2 uso, 3 conta indisponível, 4 limite, 5 login, 6 cobrança.
-# Ordem do automático: "- Ordem das contas:" da configuração, depois as demais de cli.sh contas.
+# Ordem do automático: só as contas de "- Ordem das contas:" da configuração; vazia, o automático recusa (saída 3).
 # A conta é uma pasta de login: "- Pasta da conta <nome>:" em "## Configurações" de operacao/docs/operacao.md
 # (lida por .claude/hooks/config.sh); sem a linha, ~/.claude-<nome> (e "claude" é ~/.claude). Nada é gravado na pasta de login.
 
@@ -155,7 +155,13 @@ rodar_na_conta() {
 ordem_das_contas() {
   local preferidas
   preferidas=$(configuracao "ordem das contas" | tr ',' '\n' | tr -d ' ' || true)
-  { printf '%s\n' $preferidas; contas | cut -d' ' -f1; } | awk 'NF && !visto[$0]++'
+  printf '%s\n' $preferidas | awk 'NF && !visto[$0]++'
+}
+
+exigir_ordem() {
+  [ -n "$(ordem_das_contas)" ] && return 0
+  echo "a Ordem das contas está vazia: defina com /operador-configurar (cli.sh contas mostra as contas)" >&2
+  exit 3
 }
 
 rodar_auto() {
@@ -178,7 +184,7 @@ rodar_auto() {
       *) return "$rc" ;;
     esac
   done
-  echo "nenhuma conta do cli disponível (cli.sh contas)" >&2
+  echo "nenhuma conta da Ordem das contas está disponível (cli.sh contas)" >&2
   return 3
 }
 
@@ -217,8 +223,8 @@ case "${1:-}" in
   contas) contas ;;
   auto)
     case "${2:-}" in
-      conta) primeira_conta || { echo "nenhuma conta do cli disponível" >&2; exit 3; } ;;
-      rodar) shift 2; preparar "$@"; rodar_auto; exit $? ;;
+      conta) exigir_ordem; primeira_conta || { echo "nenhuma conta da Ordem das contas está logada" >&2; exit 3; } ;;
+      rodar) shift 2; exigir_ordem; preparar "$@"; rodar_auto; exit $? ;;
       *) echo "$USO" >&2; exit 2 ;;
     esac ;;
   conta)

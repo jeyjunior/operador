@@ -198,6 +198,7 @@ Tudo o que você liga, desliga ou escolhe na operação fica num lugar só: a se
 - truth: sim
 - Cartões em paralelo: não
 - Subagentes: app
+- Ordem das contas:
 - Se a CLI falhar: perguntar
 - Modelos: padrão
 - Conferência: ask
@@ -208,7 +209,7 @@ Tudo o que você liga, desliga ou escolhe na operação fica num lugar só: a se
 | `clear`, `truth` | `sim` · `não` | `não` |
 | `Cartões em paralelo` | `não` · `sim` · número | `não` |
 | `Subagentes` | `app` · `cli` (automático) · `cli <conta>` · `perguntar` | `app` |
-| `Ordem das contas` | nomes separados por vírgula (opcional) | `claude` primeiro, depois as demais logadas |
+| `Ordem das contas` | nomes das contas, separados por vírgula | vazia: ao escolher `cli`, o `/operador-configurar` mostra as contas logadas e define a ordem com você |
 | `Pasta da conta <nome>` | caminho (só quando foge de `~/.claude-<nome>`) | `~/.claude-<nome>` |
 | `Se a CLI falhar` | `perguntar` · `app` | `perguntar` |
 | `Modelos` | `padrão` · `setup` (com a tabela logo abaixo) | `padrão` |
@@ -296,7 +297,7 @@ O gerente pode rodar o analista, o conferente e os papéis de fluxo em dois luga
 
 No cli, a conta é uma pasta de login: `cli conta1` usa `~/.claude-conta1`, e `cli claude` usa `~/.claude`. Pode ser a mesma conta do app ou outra: o kit não distingue. Se a pasta foge desse padrão, a configuração ganha uma linha `- Pasta da conta <nome>: <pasta>`. Para ver as contas e se estão logadas: `bash .claude/bin/cli.sh contas`.
 
-**Automático (`Subagentes: cli`):** a cada papel, o `cli.sh` usa a primeira conta logada, começando pela `claude` (a `~/.claude`) e seguindo pelas demais logadas; a linha opcional `- Ordem das contas: conta1, claude` muda essa ordem. Se a conta estourar o limite, perder o login ou for cobrar uso extra, ele passa sozinho para a próxima, desde que o papel não tenha gravado nada no cartão; se gravou, para e mostra o erro. O gerente registra em "Execução" a conta que rodou.
+**Automático (`Subagentes: cli`):** a cada papel, o `cli.sh` usa a primeira conta logada da linha `- Ordem das contas:`, na ordem em que estão. A linha nasce vazia, porque cada pessoa dá os seus nomes às contas: quando você escolhe `cli`, o `/operador-configurar` mostra as contas logadas (`cli.sh contas`) e grava a ordem que você escolher. Com a linha vazia, o automático não roda e vale `Se a CLI falhar`. Se a conta estourar o limite, perder o login ou for cobrar uso extra, ele passa sozinho para a próxima, desde que o papel não tenha gravado nada no cartão; se gravou, para e mostra o erro. O gerente registra em "Execução" a conta que rodou.
 
 Para logar uma conta numa pasta nova (PowerShell):
 

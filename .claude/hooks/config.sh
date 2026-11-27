@@ -10,7 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/comum.sh"
 
 OPERACAO_MD="$RAIZ/$PASTA_OPERACAO/docs/operacao.md"
 FERRAMENTAS_MD="$RAIZ/$PASTA_OPERACAO/docs/ferramentas.md"
-CHAVES=("clear|não" "truth|não" "Cartões em paralelo|não" "Subagentes|app" "Ordem das contas|claude, depois as demais logadas"
+CHAVES=("clear|não" "truth|não" "Cartões em paralelo|não" "Subagentes|app" "Ordem das contas|vazia"
   "Se a CLI falhar|perguntar" "Modelos|padrão" "Conferência|ask")
 
 resumo() {
@@ -19,6 +19,7 @@ resumo() {
     chave=${par%%|*}
     padrao=${par#*|}
     valor=$(config_valor "$chave") || valor="$padrao (padrão)"
+    [ -n "$valor" ] || valor="vazia"
     linha+="${linha:+ · }$chave: $valor"
   done
   printf '%s\n' "$linha"
