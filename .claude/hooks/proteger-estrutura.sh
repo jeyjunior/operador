@@ -5,7 +5,7 @@
 #   kit (CLAUDE.md, README.md, .claude/, .mcp.json)   gerente: liberado. Subagente: negado.
 #   qualquer outra coisa no Root: negado.
 #   fora do Root: gerente liberado; executor liberado, menos config do Claude, ~/.ssh e outra operação;
-#   demais subagentes e conta secundária: negado.
+#   demais subagentes e papéis rodados por CLI: negado.
 
 ENTRADA=$(cat)
 source "$(dirname "${BASH_SOURCE[0]}")/comum.sh"

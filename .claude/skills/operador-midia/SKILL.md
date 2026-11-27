@@ -37,7 +37,7 @@ Caminho base: `.claude/skills/operador-midia/`. Ao disparar um papel de mídia, 
 ## Regras
 
 - **Gastar créditos é gastar dinheiro:** ok específico do usuário antes de cada lote e de cada clipe, com a estimativa e o teto, mesmo com plano aprovado.
-- **Quem opera o gerador roda na conta principal:** o navegador embutido só existe no app desktop. Papéis que só leem arquivos (roteiro, conferência) podem ir para a secundária.
+- **Quem opera o gerador roda no app:** o navegador embutido só existe no app desktop. Papéis que só leem arquivos (roteiro, conferência) podem ir para o cli.
 - **Registro:** `entregas/prompts.md` liga cada arquivo ao prompt exato, modelo, proporção, data e créditos gastos.
 - **Pessoas reais** (foto de referência, `@me`, rosto de terceiro) são dados de terceiros enviados a IA externa: só com pedido explícito do usuário, registrado no cartão. Menores e pessoas famosas, nunca.
 - **Sem nome de artista, estúdio ou marca no prompt:** descreva técnica, textura e paleta, como os blocos de `estilos.md`.

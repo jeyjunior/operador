@@ -55,7 +55,7 @@ Só o gerente edita. Uma linha por cartão; o detalhe fica na pasta dele.
 
 ## operacao/docs/operacao.md
 
-"Configurações" guarda o que o usuário liga e desliga com `/operador-configurar`. "Cartões em paralelo" diz quantos cartões podem ficar abertos ao mesmo tempo, cada um numa sessão do Claude Code: `não` = um por vez (o padrão, também sem a linha), `sim` = sem limite, número = o limite. Operação antiga com a linha em "Limites" continua valendo; o `/operador-configurar` a move. `eli5` e `verdade` ligam (`sim`) ou desligam (`não`, também sem a linha) os módulos do core, que o hook `core.sh` entrega ao abrir a sessão (veja o `/operador-configurar`).
+"Configurações" é a configuração inteira da operação, uma linha `- chave: valor` cada, que só o usuário muda (`/operador-configurar`) e que todo gerente lê antes de cada decisão (`bash .claude/hooks/config.sh resumo`). Linha que falta usa o padrão. O que cada uma faz está na tabela do `/operador-configurar`: `clear` e `truth` (core), `Cartões em paralelo`, `Subagentes` (`app`, `cli`, `cli <conta>`, `perguntar`), `Ordem das contas`, `Pasta da conta <nome>` (opcional), `Se a CLI falhar`, `Modelos` (`padrão` ou `setup`, com a tabela logo abaixo das linhas) e `Conferência` (`always`, `ask`, `never`). Operação antiga com linha em "Limites" ou com "Motores" em `ferramentas.md` continua valendo; o `/operador-configurar` move.
 
 ```markdown
 # Operação
@@ -76,9 +76,14 @@ Atualizado: AAAA-MM-DD
 - Acesso: <o que o Claude pode e não pode tocar>
 
 ## Configurações
+- clear: sim
+- truth: sim
 - Cartões em paralelo: não
-- eli5: sim
-- verdade: sim
+- Subagentes: app
+- Ordem das contas: secundaria, claude
+- Se a CLI falhar: perguntar
+- Modelos: padrão
+- Conferência: ask
 
 ## Como o usuário gosta de trabalhar
 - <preferências que valem para todo cartão: tom, formato de relatório, horários, nível de detalhe>
@@ -96,7 +101,7 @@ vale-para: gerente | todos
 - <quando a regra não se aplica>
 ```
 
-`gerente`: só a conversa com o usuário. `todos`: também os subagentes, inclusive na conta secundária. Sem a linha `vale-para`, vale só para o gerente.
+`gerente`: só a conversa com o usuário. `todos`: também os subagentes, inclusive os que rodam no cli. Sem a linha `vale-para`, vale só para o gerente.
 
 ## operacao/docs/ambiente.md
 
@@ -130,33 +135,20 @@ Só o que é verdade agora. O que mudou e quando fica no cartão.
 
 Status é `ok (testado AAAA-MM-DD)` ou `pendente: <o que o usuário precisa fazer>`. O hook de abertura avisa os pendentes.
 
-Seções opcionais, gravadas pelo `/operador-iniciar`:
+Seção opcional, gravada no disparo de um papel pelo cli:
 
 ```markdown
-## Motores
+## MCP por lugar
 
-Salvo em: AAAA-MM-DD
-Subagentes: perguntar a cada vez | secundária no ciclo | principal
-Modelos: padrão | setup
-
-| Tipo | Modelo | Esforço |
-|---|---|---|
-| Pesquisa | sonnet | low |
-| Análise | opus | high |
-| Execução | sonnet | medium |
-| Criação | sonnet | medium |
-| Conferência | haiku | low |
-
-## MCP por conta
-
-| MCP | Prefixo na principal | Prefixo na secundária | Leitura na secundária |
+| MCP | Lugar | Prefixo | Leitura liberada |
 |---|---|---|---|
-| Trello | mcp__trello__ | mcp__claude_ai_Trello__ | mcp__claude_ai_Trello__trelloRead* |
-| Notion | (conector do app) | mcp__claude_ai_Notion__ | <lista das ferramentas que só leem> |
+| Trello | app | mcp__trello__ | (subagente normal: não precisa) |
+| Trello | cli conta1 | mcp__claude_ai_Trello__ | mcp__claude_ai_Trello__trelloRead* |
+| Notion | cli conta2 | mcp__claude_ai_Notion__ | <lista das ferramentas que só leem> |
 ```
 
-- "Motores": a tabela de modelos só existe com `Modelos: setup`; com `padrão`, vale a tabela de `.claude/skills/operador-iniciar/motores.md`.
-- "MCP por conta": o nome de uma ferramenta muda de uma conta para outra (conector do claude.ai vira `mcp__claude_ai_<Nome>__`). "Leitura na secundária" é o que o gerente pode liberar lá: só ferramentas que leem, confirmadas pelo usuário.
+- Onde rodam os subagentes e com quais modelos não fica aqui: é configuração, em "Configurações" de `operacao.md`. "Motores" antigo nesta página é movido pelo `/operador-configurar`.
+- "MCP por lugar": o nome de uma ferramenta muda de um login para outro (conector do claude.ai vira `mcp__claude_ai_<Nome>__`). "Leitura liberada" é o que o gerente pode liberar no cli: só ferramentas que leem, confirmadas pelo usuário.
 
 ## operacao/docs/fluxos/NN-nome.md
 
@@ -230,7 +222,6 @@ Criado pelo gerente quando o cartão vai para "Fazendo". Só o gerente edita.
 
 Status: briefing | análise | plano | aprovado | execução | aguardando-usuario | esperando #NNN | conferência | pausado | devolvido | concluído | cancelado
 Aberto: AAAA-MM-DD · Fechado: AAAA-MM-DD · Fluxo: <NN-nome ou "padrão">
-Motores: <conta dos subagentes; modelos padrão ou setup; MCPs que a secundária tem>
 Alvos: <o que este cartão altera, separado por vírgula: postgres, journald, quadro Aulas do Trello; * = o ambiente inteiro>
 
 ## Onde parou

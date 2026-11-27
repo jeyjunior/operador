@@ -38,7 +38,7 @@ async function atualizar($: EngineInterface, raizDaSessao: string): Promise<void
     const uso = await tentar(() => $.session.usage(), undefined)
     const novo: Painel = {
       configuracoes: configuracoes(operacao, await modulos($, raiz)),
-      ...motores((await lerTexto($, `${raiz}/operacao/docs/ferramentas.md`)) ?? ''),
+      ...motores(operacao, (await lerTexto($, `${raiz}/operacao/docs/ferramentas.md`)) ?? ''),
       turnos: await tentar(() => $.session.turns(), 0),
       contexto: uso?.context.percent ?? null,
     }
@@ -70,22 +70,32 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const alerta = p.contexto === null ? null : p.contexto >= 75 ? 'red' : p.contexto >= 50 ? 'yellow' : null
     const contexto = p.contexto === null ? '–' : `${p.contexto}%`
-    const processar = `processar dados: ${p.subagentes || 'a definir no /operador-iniciar'}${p.modelos ? ` · modelos: ${p.modelos}` : ''}`
+    const processamento = p.subagentes || 'to be set in /operador-iniciar'
+    const modelos = p.modelos
+      ? [p.modelos, ...p.grupos.map(g => `[${g.modelo} | ${g.esforcos.join(', ')}]`)].join(' ')
+      : 'to be set in /operador-iniciar'
 
     return (
       <Box flexDirection="column" width={e.props.bodyColumns}>
         <Box flexDirection="row" justifyContent="space-between">
           <Box flexDirection="row">
-            <Text dimColor>configurações: </Text>
+            <Text>Settings: </Text>
             {p.configuracoes.map((c, i) => (
-              <Text {...(c.ligado ? { color: 'green' } : { dimColor: true })}>
-                {`${i > 0 ? ' · ' : ''}[${c.ligado ? 'on' : 'off'}] ${c.nome}${c.detalhe ? ` (${c.detalhe})` : ''}`}
-              </Text>
+              <Box flexDirection="row">
+                {i > 0 ? <Text dimColor> | </Text> : null}
+                <Text color={c.ligado ? 'green' : 'gray'}>■</Text>
+                <Text>{` ${c.nome}${c.detalhe ? ` (${c.detalhe})` : ''}`}</Text>
+              </Box>
             ))}
           </Box>
-          <Text {...(alerta ? { color: alerta } : { dimColor: true })}>{`turno ${p.turnos} · contexto ${contexto}`}</Text>
+          <Text {...(alerta ? { color: alerta } : { dimColor: true })}>{`turn ${p.turnos} | context ${contexto}`}</Text>
         </Box>
-        {e.props.isCollapsed ? null : <Text dimColor>{processar}</Text>}
+        {e.props.isCollapsed ? null : (
+          <Box flexDirection="column">
+            <Text>{`Processing: ${processamento}`}</Text>
+            <Text>{`Models: ${modelos}`}</Text>
+          </Box>
+        )}
       </Box>
     )
   }).catch(($, e, next) => next(e))

@@ -46,15 +46,15 @@ nega_sub    "subagente não edita o kit"                   ".claude/settings.jso
 nega_sub    "subagente não grava solto no cartão"         "operacao/cartoes/001-x/a.txt"
 permite_sub "subagente grava em entregas/"                "operacao/cartoes/001-x/entregas/relatorio.md"
 permite_sub "subagente grava em backups/"                 "operacao/cartoes/001-x/backups/01-resolv.conf"
-if OPERADOR_PAPEL=sub editar "operacao/QUADRO.md" | grep -q '"deny"'; then ok "papel da conta secundária não edita o quadro"; else falha "papel da conta secundária não edita o quadro"; fi
-if OPERADOR_PAPEL=sub editar "operacao/cartoes/001-x/entregas/a.md" | grep -q '"deny"'; then falha "papel da conta secundária grava em entregas/"; else ok "papel da conta secundária grava em entregas/"; fi
+if OPERADOR_PAPEL=sub editar "operacao/QUADRO.md" | grep -q '"deny"'; then ok "papel rodado por CLI não edita o quadro"; else falha "papel rodado por CLI não edita o quadro"; fi
+if OPERADOR_PAPEL=sub editar "operacao/cartoes/001-x/entregas/a.md" | grep -q '"deny"'; then falha "papel rodado por CLI grava em entregas/"; else ok "papel rodado por CLI grava em entregas/"; fi
 nega_sub    "subagente não chega ao quadro por .."        "operacao/cartoes/001-x/entregas/../../../QUADRO.md"
 permite_sub "executor grava fora da operação"             "../fora/a.txt"
 nega_sub    "executor não grava em outra operação"        "../outra/operacao/QUADRO.md"
 nega_sub    "executor não grava na config do Claude"      "../home/.claude/settings.json"
 nega_sub    "executor não grava em ~/.ssh"                "../home/.ssh/config"
 if TIPO=operador-sub-analista editar "../fora/a.txt" x a1 | grep -q '"deny"'; then ok "analista não grava fora da operação"; else falha "analista não grava fora da operação"; fi
-if OPERADOR_PAPEL=sub editar "../fora/a.txt" | grep -q '"deny"'; then ok "conta secundária não grava fora da operação"; else falha "conta secundária não grava fora da operação"; fi
+if OPERADOR_PAPEL=sub editar "../fora/a.txt" | grep -q '"deny"'; then ok "papel rodado por CLI não grava fora da operação"; else falha "papel rodado por CLI não grava fora da operação"; fi
 if command -v cygpath >/dev/null 2>&1; then
   KW=$(cygpath -m "$K")
   D=$(printf '{"agent_id":"a1","tool_input":{"file_path":"%s","content":"x"}}' "$KW/operacao/cartoes/001-x/entregas/a.md" \
@@ -94,7 +94,7 @@ espera_mcp "analista não usa MCP que escreve"        mcp__gmail__send_email    
 espera_mcp "MCP de leitura é liberado"               mcp__trello__trelloReadBoard operador-sub-analista   ""
 espera_mcp "ler comentários não conta como escrita"  mcp__notion__notion-get-comments ""                  ""
 espera_mcp "ferramenta do app fica de fora"          mcp__ccd_turn__update_plan   ""                      ""
-if printf '{"tool_name":"mcp__notion__notion-create-pages","tool_input":{}}' | OPERADOR_PAPEL=sub CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/proteger-mcp.sh" | grep -q '"deny"'; then ok "conta secundária não usa MCP que escreve"; else falha "conta secundária não usa MCP que escreve"; fi
+if printf '{"tool_name":"mcp__notion__notion-create-pages","tool_input":{}}' | OPERADOR_PAPEL=sub CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/proteger-mcp.sh" | grep -q '"deny"'; then ok "papel rodado por CLI não usa MCP que escreve"; else falha "papel rodado por CLI não usa MCP que escreve"; fi
 
 comando() {
   printf '{"session_id":"s1","tool_input":{"command":"%s"}}' "$1" \
@@ -143,7 +143,7 @@ pergunta_cmd "service ssh stop pede confirmação"      'ssh casa \"sudo service
 pergunta_cmd "passwd -l pede confirmação"             'ssh casa \"sudo passwd -l root\"'
 pergunta_cmd "remover o openssh pede confirmação"     'ssh casa \"sudo apt purge -y openssh-server\"'
 permite_cmd  "ler reboot-required é liberado"         'ssh casa \"cat /var/run/reboot-required\"'
-if printf '{"tool_input":{"command":"ssh casa sudo reboot"}}' | OPERADOR_PAPEL=sub CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/bloquear-comandos.sh" | grep -q '"deny"'; then ok "na secundária, reboot é negado"; else falha "na secundária, reboot é negado"; fi
+if printf '{"tool_input":{"command":"ssh casa sudo reboot"}}' | OPERADOR_PAPEL=sub CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/bloquear-comandos.sh" | grep -q '"deny"'; then ok "na CLI, reboot é negado"; else falha "na CLI, reboot é negado"; fi
 
 SAIDA=$(CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/verificar-ambiente.sh")
 if printf '%s' "$SAIDA" | grep -q '/operador-iniciar'; then ok "abertura sem quadro indica /operador-iniciar"; else falha "abertura sem quadro indica /operador-iniciar"; fi
@@ -244,63 +244,137 @@ rm -rf "$K/operacao/cartoes" "$K/operacao/.ids" "$K/operacao/docs/operacao.md"
 cp -r "$KIT/.claude/core" "$K/.claude/"
 core() { CLAUDE_PROJECT_DIR="$K" bash "$K/.claude/hooks/core.sh" "$@"; }
 if [ -z "$(core sessao)" ]; then ok "core: sem operacao.md, não injeta nada"; else falha "core: sem operacao.md, não injeta nada"; fi
-printf '# Operação\n\n## Configurações\n- eli5: sim\n- Verdade: Sim\n' > "$K/operacao/docs/operacao.md"
+printf '# Operação\n\n## Configurações\n- clear: sim\n- Truth: Sim\n' > "$K/operacao/docs/operacao.md"
 S=$(core sessao)
-if grep -q '## eli5' <<< "$S" && grep -q '## verdade' <<< "$S" && grep -q 'core ligado (eli5 + verdade)' <<< "$S"; then ok "core: o gerente recebe os módulos ligados e o aviso"; else falha "core: o gerente recebe os módulos ligados e o aviso"; fi
+if grep -q '## clear' <<< "$S" && grep -q '## truth' <<< "$S" && grep -q 'core ligado (clear + truth)' <<< "$S"; then ok "core: o gerente recebe os módulos ligados e o aviso"; else falha "core: o gerente recebe os módulos ligados e o aviso"; fi
 S=$(core subagente)
-if grep -q '## verdade' <<< "$S" && ! grep -q '## eli5' <<< "$S"; then ok "core: subagente recebe só o que vale para todos"; else falha "core: subagente recebe só o que vale para todos"; fi
-if [ -z "$(OPERADOR_PAPEL=sub core sessao)" ]; then ok "core: na conta secundária o hook de sessão fica calado"; else falha "core: na conta secundária o hook de sessão fica calado"; fi
-printf '# Operação\n\n## Configurações\n- eli5: não\n- verdade: sim\n' > "$K/operacao/docs/operacao.md"
-if core sessao | grep -q '## eli5'; then falha "core: módulo com não fica de fora"; else ok "core: módulo com não fica de fora"; fi
+if grep -q '## truth' <<< "$S" && ! grep -q '## clear' <<< "$S"; then ok "core: subagente recebe só o que vale para todos"; else falha "core: subagente recebe só o que vale para todos"; fi
+if [ -z "$(OPERADOR_PAPEL=sub core sessao)" ]; then ok "core: no papel rodado por CLI o hook de sessão fica calado"; else falha "core: no papel rodado por CLI o hook de sessão fica calado"; fi
+printf '# Operação\n\n## Configurações\n- clear: não\n- truth: sim\n' > "$K/operacao/docs/operacao.md"
+if core sessao | grep -q '## clear'; then falha "core: módulo com não fica de fora"; else ok "core: módulo com não fica de fora"; fi
 mkdir -p "$K/operacao/docs/core"
-printf -- '---\nvale-para: todos\n---\n- VERDADE-DA-OPERACAO\n' > "$K/operacao/docs/core/verdade.md"
-if core texto todos | grep -q VERDADE-DA-OPERACAO; then ok "core: a versão da operação vence a do kit"; else falha "core: a versão da operação vence a do kit"; fi
+printf -- '---\nvale-para: todos\n---\n- TRUTH-DA-OPERACAO\n' > "$K/operacao/docs/core/truth.md"
+if core texto todos | grep -q TRUTH-DA-OPERACAO; then ok "core: a versão da operação vence a do kit"; else falha "core: a versão da operação vence a do kit"; fi
 if command -v jq >/dev/null 2>&1; then
-  if core sessao | jq -e '.hookSpecificOutput.additionalContext | contains("VERDADE-DA-OPERACAO")' >/dev/null; then ok "core: a saída do hook é JSON válido"; else falha "core: a saída do hook é JSON válido"; fi
+  if core sessao | jq -e '.hookSpecificOutput.additionalContext | contains("TRUTH-DA-OPERACAO")' >/dev/null; then ok "core: a saída do hook é JSON válido"; else falha "core: a saída do hook é JSON válido"; fi
 fi
 rm -rf "$K/operacao/docs/core" "$K/operacao/docs/operacao.md"
 
+cfg() { CLAUDE_PROJECT_DIR="$K" OPERADOR_ESTADO_CONFIG="$BASE/estado-config" bash "$K/.claude/hooks/config.sh" "$@"; }
+printf '# Operação\n\n## Configurações\n- clear: sim (usuário, 2026-11-26)\n- Subagentes: cli\n- Conferência: never\n- Modelos: setup\n\n| Tipo | Modelo | Esforço |\n|---|---|---|\n| Análise | opus | high |\n\n## Como o usuário gosta de trabalhar\n- truth: sim\n- Cartões em paralelo: 9\n' > "$K/operacao/docs/operacao.md"
+if [ "$(cfg valor clear)" = sim ] && [ "$(cfg valor subagentes)" = cli ]; then ok "config: lê o valor sem a anotação"; else falha "config: lê o valor sem a anotação"; fi
+if ! cfg valor truth >/dev/null && [ -z "$(core texto gerente | grep '## truth')" ]; then ok "config: linha fora de Configurações não vale"; else falha "config: linha fora de Configurações não vale"; fi
+if [ "$(CLAUDE_PROJECT_DIR="$K" bash -c 'source "$CLAUDE_PROJECT_DIR/.claude/hooks/comum.sh"; limite_paralelo')" = 1 ]; then ok "config: paralelo fora de Configurações não vale"; else falha "config: paralelo fora de Configurações não vale"; fi
+R=$(cfg resumo)
+if [[ $R == *"Conferência: never"* && $R == *"truth: não (padrão)"* && $R == *"Se a CLI falhar: perguntar (padrão)"* ]]; then ok "config: resumo com o padrão do que falta"; else falha "config: resumo com o padrão do que falta"; fi
+if [ "$(cfg modelos)" = "| Análise | opus | high |" ]; then ok "config: tabela do setup de modelos"; else falha "config: tabela do setup de modelos"; fi
+printf '# Ferramentas\n\n## Motores\nSubagentes: app\nOrdem das contas: x, y\n' > "$K/operacao/docs/ferramentas.md"
+if [ "$(cfg valor subagentes)" = cli ] && [ "$(cfg valor 'ordem das contas')" = "x, y" ]; then ok "config: Configurações vence Motores antigo, que cobre o que falta"; else falha "config: Configurações vence Motores antigo, que cobre o que falta"; fi
+evento() { printf '{"hook_event_name":"%s","session_id":"t1"}' "$1" | cfg hook; }
+S=$(evento SessionStart)
+if [[ $S == *'"SessionStart"'* && $S == *"Subagentes: cli"* && $S == *systemMessage* && $S == *Motores* ]]; then ok "config: hook de abertura entrega a configuração e avisa o Motores antigo"; else falha "config: hook de abertura entrega a configuração e avisa o Motores antigo"; fi
+if [ -z "$(evento UserPromptSubmit)" ]; then ok "config: sem mudança, a mensagem não leva nada"; else falha "config: sem mudança, a mensagem não leva nada"; fi
+sed -i 's/- Conferência: never/- Conferência: always/' "$K/operacao/docs/operacao.md"
+U=$(evento UserPromptSubmit)
+if [[ $U == *'"UserPromptSubmit"'* && $U == *"Conferência: always"* && $U == *"## clear"* ]]; then ok "config: mudança chega na mensagem seguinte, com o core"; else falha "config: mudança chega na mensagem seguinte, com o core"; fi
+if [ -z "$(evento UserPromptSubmit)" ]; then ok "config: o aviso da mudança vai uma vez só"; else falha "config: o aviso da mudança vai uma vez só"; fi
 if command -v jq >/dev/null 2>&1; then
-  P="$BASE/principal"
+  sed -i 's/- clear: sim (usuário, 2026-11-26)/- clear: não/' "$K/operacao/docs/operacao.md"
+  if evento UserPromptSubmit | jq -e '.hookSpecificOutput.additionalContext | contains("deixe de seguir")' >/dev/null; then ok "config: desligar o core também avisa, em JSON válido"; else falha "config: desligar o core também avisa, em JSON válido"; fi
+fi
+if [ -z "$(printf '{"hook_event_name":"SessionStart","session_id":"t2"}' | OPERADOR_PAPEL=sub cfg hook)" ]; then ok "config: papel rodado por CLI não recebe o hook"; else falha "config: papel rodado por CLI não recebe o hook"; fi
+rm -rf "$K/operacao/docs/operacao.md" "$K/operacao/docs/ferramentas.md" "$BASE/estado-config"
+
+if command -v jq >/dev/null 2>&1; then
+  P="$BASE/global"
   mkdir -p "$P" "$K/.claude/bin" "$K/.claude/agents"
   echo '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"trava-global"}]}]}}' > "$P/settings.json"
   echo 'REGRA-GLOBAL-DE-TESTE' > "$P/CLAUDE.md"
   echo 'REGRA-DO-KIT-DE-TESTE' > "$K/CLAUDE.md"
   cp "$KIT/.claude/settings.json" "$K/.claude/"
-  cp "$KIT/.claude/bin/secundaria.sh" "$K/.claude/bin/"
+  cp "$KIT/.claude/bin/cli.sh" "$K/.claude/bin/"
   cp "$KIT/.claude/agents/operador-sub-analista.md" "$K/.claude/agents/"
-  sec() { OPERADOR_CONTA_PRINCIPAL="$P" bash "$K/.claude/bin/secundaria.sh" "$@"; }
+  sec_caminho() { if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+  sec() { OPERADOR_PASTA_GLOBAL="$P" bash "$K/.claude/bin/cli.sh" "$@"; }
   R=$(sec regras)
   if printf '%s' "$R" | jq -e '(.permissions.ask == null) and (.permissions.deny | length > 0)
       and ([.hooks.PreToolUse[].hooks[].command] | any(. == "trava-global"))
       and ([.hooks.PreToolUse[].hooks[].command] | any(test("bloquear-comandos")))' >/dev/null; then
-    ok "secundária recebe as travas da operação e a global, sem ask"
+    ok "CLI recebe as travas da operação e a global, sem ask"
   else
-    falha "secundária recebe as travas da operação e a global, sem ask"
+    falha "CLI recebe as travas da operação e a global, sem ask"
   fi
   echo '{"permissions":{"allow":["Bash(ssh casa *)"],"ask":["Bash(x)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"hook-local"}]}]}}' > "$K/.claude/settings.local.json"
   if sec regras | jq -e '(.permissions.allow | index("Bash(ssh casa *)")) and (.permissions.ask == null)
       and ([.hooks.PreToolUse[].hooks[].command] | any(. == "hook-local"))' >/dev/null; then
-    ok "secundária soma as permissões e os hooks da operação (settings.local.json)"
+    ok "CLI soma as permissões e os hooks da operação (settings.local.json)"
   else
-    falha "secundária soma as permissões e os hooks da operação (settings.local.json)"
+    falha "CLI soma as permissões e os hooks da operação (settings.local.json)"
   fi
   rm -f "$K/.claude/settings.local.json"
   I=$(sec instrucoes analista)
   if printf '%s' "$I" | grep -q REGRA-GLOBAL-DE-TESTE && printf '%s' "$I" | grep -q REGRA-DO-KIT-DE-TESTE && printf '%s' "$I" | grep -q 'Você é o \*\*analista\*\*'; then
-    ok "secundária recebe a regra global, a do kit e o papel"
+    ok "CLI recebe a regra global, a do kit e o papel"
   else
-    falha "secundária recebe a regra global, a do kit e o papel"
+    falha "CLI recebe a regra global, a do kit e o papel"
   fi
-  printf '# Operação\n\n## Configurações\n- eli5: sim\n- verdade: sim\n' > "$K/operacao/docs/operacao.md"
+  printf '# Operação\n\n## Configurações\n- clear: sim\n- truth: sim\n' > "$K/operacao/docs/operacao.md"
   I=$(sec instrucoes analista)
-  if printf '%s' "$I" | grep -q '## verdade' && ! printf '%s' "$I" | grep -q '## eli5'; then
-    ok "secundária recebe o verdade do core, sem o eli5"
+  if printf '%s' "$I" | grep -q '## truth' && ! printf '%s' "$I" | grep -q '## clear'; then
+    ok "CLI recebe o truth do core, sem o clear"
   else
-    falha "secundária recebe o verdade do core, sem o eli5"
+    falha "CLI recebe o truth do core, sem o clear"
   fi
   rm -f "$K/operacao/docs/operacao.md"
-  if sec rodar executor </dev/null 2>/dev/null; then falha "executor não roda na secundária"; else ok "executor não roda na secundária"; fi
+  if sec conta conta1 rodar executor </dev/null 2>/dev/null; then falha "executor não roda no cli"; else ok "executor não roda no cli"; fi
+  if sec conta "../x" status >/dev/null 2>&1; then falha "cli.sh recusa nome de conta inválido"; else ok "cli.sh recusa nome de conta inválido"; fi
+  C="$BASE/casa"
+  mkdir -p "$C/.claude" "$C/.claude-conta1"
+  printf '# Ferramentas\n\n## Motores\n\nSubagentes: cli conta1\nPasta da conta trabalho: /tmp/login-trabalho\n\n## Outra\n\nPasta da conta fora: /tmp/fora-da-secao\n' > "$K/operacao/docs/ferramentas.md"
+  cc() { OPERADOR_PASTA_CONTAS="$C" sec "$@"; }
+  if [ "$(cc conta conta1 pasta)" = "$(sec_caminho "$C/.claude-conta1")" ] && [ "$(cc conta claude pasta)" = "$(sec_caminho "$C/.claude")" ]; then
+    ok "cli.sh acha a pasta da conta pelo nome"
+  else
+    falha "cli.sh acha a pasta da conta pelo nome"
+  fi
+  if [ "$(cc conta trabalho pasta)" = "$(sec_caminho /tmp/login-trabalho)" ] && [ "$(cc conta fora pasta)" = "$(sec_caminho "$C/.claude-fora")" ]; then
+    ok "cli.sh usa a pasta gravada em Motores, e só dali"
+  else
+    falha "cli.sh usa a pasta gravada em Motores, e só dali"
+  fi
+  if [ "$(cc contas | cut -d' ' -f1 | paste -sd' ' -)" = "claude conta1" ]; then ok "cli.sh lista as contas"; else falha "cli.sh lista as contas"; fi
+  F="$BASE/falso"
+  mkdir -p "$F" "$C/.claude-b" "$K/operacao/cartoes/001-x/entregas"
+  cat > "$F/claude" <<'FALSO'
+#!/usr/bin/env bash
+[ "${1:-}" = auth ] && { echo '{"loggedIn":true}'; exit 0; }
+cat >/dev/null
+case "$CLAUDE_CONFIG_DIR" in
+  *-conta1) [ -n "${FALSO_GRAVA:-}" ] && touch "$FALSO_GRAVA"
+            echo '{"is_error":true,"subtype":"success","result":"You'"'"'ve hit your limit · resets 3am"}'; exit 0 ;;
+  *-b) echo '{"is_error":false,"result":"feito na b"}' ;;
+  *) echo '{"is_error":true,"result":"Not logged in · Please run /login"}'; exit 1 ;;
+esac
+FALSO
+  chmod +x "$F/claude"
+  printf '# Operação\n\n## Configurações\n- Subagentes: cli\n- Ordem das contas: conta1, b\n' > "$K/operacao/docs/operacao.md"
+  fc() { PATH="$F:$PATH" OPERADOR_PASTA_CONTAS="$C" sec "$@"; }
+  R=$(echo oi | fc auto rodar geral 2>"$BASE/auto.err"); RC=$?
+  if [ "$RC" = 0 ] && [ "$R" = "feito na b" ] && grep -q "rodou na conta b" "$BASE/auto.err"; then
+    ok "cli.sh auto passa à próxima conta quando a primeira estoura o limite"
+  else
+    falha "cli.sh auto passa à próxima conta quando a primeira estoura o limite"
+  fi
+  echo oi | fc conta conta1 rodar geral >/dev/null 2>&1; RC=$?
+  if [ "$RC" = 4 ]; then ok "limite com saída 0 do claude vira código 4"; else falha "limite com saída 0 do claude vira código 4"; fi
+  echo oi | fc conta claude rodar geral >/dev/null 2>&1; RC=$?
+  if [ "$RC" = 5 ]; then ok "sem login vira código 5"; else falha "sem login vira código 5"; fi
+  echo oi | FALSO_GRAVA="$K/operacao/cartoes/001-x/entregas/parcial.md" fc auto rodar geral >/dev/null 2>&1; RC=$?
+  if [ "$RC" = 4 ]; then ok "cli.sh auto não troca de conta se o papel já gravou no cartão"; else falha "cli.sh auto não troca de conta se o papel já gravou no cartão"; fi
+  if [ "$(fc auto conta)" = conta1 ]; then ok "cli.sh auto conta segue a Ordem das contas"; else falha "cli.sh auto conta segue a Ordem das contas"; fi
+  rm -rf "$K/operacao/cartoes/001-x"
+  rm -f "$K/operacao/docs/operacao.md"
+  rm -f "$K/operacao/docs/ferramentas.md"
 
 fi
 

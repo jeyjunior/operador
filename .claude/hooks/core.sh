@@ -9,18 +9,11 @@ CABECALHO="# Core do Operador
 
 Postura ligada pelo usuário em $PASTA_OPERACAO/docs/operacao.md (\"## Configurações\"). As regras do CLAUDE.md e as travas da operação vencem estes módulos; um comando chamado na mensagem (ex.: /brainstorm) manda no formato da resposta."
 
-CONFIG=""
-[ -f "$OPERACAO_MD" ] && CONFIG=$(<"$OPERACAO_MD")
 LIGADOS=()
 TEXTO=""
 
 ligado() {
-  local re="(^|"$'\n'")-[[:space:]]*$1:[[:space:]]*sim" r
-  shopt -s nocasematch
-  [[ $CONFIG =~ $re ]]
-  r=$?
-  shopt -u nocasematch
-  return $r
+  [[ $(config_valor "$1" || true) =~ ^[Ss][Ii][Mm] ]]
 }
 
 ler_modulo() {
@@ -59,12 +52,6 @@ montar() {
     TEXTO+=$'\n\n'"## $nome"$'\n\n'"${CORPO%$'\n'}"
   done
   [ ${#LIGADOS[@]} -gt 0 ] && TEXTO="$CABECALHO$TEXTO"
-}
-
-json_linhas() {
-  local s=$1
-  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\r'/}; s=${s//$'\t'/ }; s=${s//$'\n'/\\n}
-  printf '%s' "$s"
 }
 
 case "${1:-}" in

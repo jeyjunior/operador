@@ -1,21 +1,15 @@
-# Motores: conta e modelos
+# Motores: onde rodam os subagentes e com quais modelos
 
-O usuário pode ter uma segunda conta do Claude Code na CLI para tirar consumo da conta principal, e pode escolher o modelo e o esforço de cada tipo de tarefa. `.claude/bin/secundaria.sh` cuida da secundária: a cada chamada, entrega ao papel a regra global do usuário, o `CLAUDE.md` e as rules da operação, as travas da operação e os hooks globais da principal. Nada é gravado na pasta da secundária.
+Cada subagente roda num de dois lugares, com o modelo e o esforço do tipo de tarefa. Tudo isso vem da configuração da operação (`## Configurações` de `operacao/docs/operacao.md`), que só o usuário muda, com `/operador-configurar`. Você não pergunta o que já está configurado.
 
-## Na abertura da sessão (antes do primeiro disparo)
+| Lugar | Como roda |
+|---|---|
+| **app** | subagente normal, dentro da sessão do gerente (parâmetros `model` e `effort` do disparo) |
+| **cli** | `claude -p`, escondido; a resposta volta ao gerente pela saída do comando. `cli` sozinho é automático (`bash .claude/bin/cli.sh auto rodar ...`); `cli <conta>` fixa uma conta (`cli.sh conta <nome> rodar ...`) |
 
-1. Leia "Motores" de `operacao/docs/ferramentas.md`. Se há um setup salvo, mostre-o numa linha e pergunte: usar o salvo ou ajustar. Usar o salvo: vá ao passo 5. Ajustar: siga.
-2. Rode `bash .claude/bin/secundaria.sh status`:
-   - `ok`: siga ao passo 3.
-   - `ausente`: tudo na principal, sem a pergunta 1.
-   - `sem-jq`: tudo na principal; diga numa linha que a secundária precisa de jq.
-   - `sem-login`: tudo na principal; diga que a conta secundária existe mas não está logada (ele abre um terminal com `$env:CLAUDE_CONFIG_DIR` apontando para ela e roda `claude`).
-3. **Pergunta 1, onde rodam os subagentes** (só com status `ok`), em múltipla escolha: (1) perguntar a cada subagente; (2) na secundária durante todo o ciclo; (3) só na principal. Avise: o executor e os papéis que escrevem por MCP rodam sempre na principal.
-4. **Pergunta 2, modelos**, em múltipla escolha: (1) padrão do operador (tabela abaixo); (2) montar o meu setup. No setup, uma rodada de múltipla escolha com uma pergunta por tipo (pesquisa, análise, execução, conferência; opções: haiku baixo, sonnet médio, opus alto), e uma pergunta para criação; o usuário também pode escrever livre ("opus para análise, o resto sonnet"). Mostre o setup montado numa tabela antes de seguir.
-5. Pergunte se salva para a operação (se já veio do salvo, não pergunte). Sim: grave em "Motores" de `ferramentas.md` (se o arquivo ainda não existe, grave quando criá-lo).
-6. Ao abrir ou retomar um cartão, grave a escolha numa linha `Motores:` do `cartao.md`. Gerente que retoma o cartão usa essa linha e não pergunta de novo.
+No cli, a conta é uma pasta de login: `~/.claude-<nome>` (e `claude` é `~/.claude`), ou a de `- Pasta da conta <nome>:` na configuração. A conta pode ser a mesma do app ou outra; o kit não distingue. No automático, o `cli.sh` usa a primeira conta logada (na ordem de `- Ordem das contas:`, depois as demais) e, se ela estourar o limite, perder o login ou for cobrar uso extra, passa sozinho para a próxima, desde que o papel não tenha gravado nada no cartão. A cada chamada, o `cli.sh` entrega ao papel a regra global do usuário, o `CLAUDE.md` e as rules da operação, as travas da operação e os hooks globais do usuário. Nada é gravado na pasta de login.
 
-## Tipos de tarefa e padrão do operador
+## Tipos de tarefa e padrão do kit
 
 Cada disparo é de um tipo. O analista é análise (ou pesquisa, quando só busca informação de fora); o executor é execução; o conferente é conferência; papel de fluxo usa o `Tipo:` escrito no fluxo.
 
@@ -27,32 +21,31 @@ Cada disparo é de um tipo. O analista é análise (ou pesquisa, quando só busc
 | Criação | produzir conteúdo (texto, roteiro, arte) | sonnet médio | peça importante ou pública |
 | Conferência | verificar contra critérios | sonnet baixo | o conferido é crítico (DNS, firewall, acesso, dados de pessoas) |
 
-- **Padrão:** você sobe de nível pelos critérios acima e diz o motivo numa linha. Se um papel devolver algo raso, rode de novo um nível acima e registre.
-- **Setup do usuário:** use exatamente o que ele escolheu. Não suba nada sozinho: se achar o modelo fraco para a tarefa, pergunte antes ("análise de firewall com haiku: mantenho ou subo para sonnet?").
+- **`Modelos: padrão`:** você sobe de nível pelos critérios acima e diz o motivo numa linha. Se um papel devolver algo raso, rode de novo um nível acima e registre.
+- **`Modelos: setup`:** use exatamente a tabela da configuração (`bash .claude/hooks/config.sh modelos`). Não suba nada sozinho. Num cartão crítico com haiku, avise numa linha antes do disparo ("análise de firewall com haiku, pelo setup") e siga.
 
 ## Disparo de um papel
 
-1. **Conta.** Executor e papel que escreve por MCP: principal. Com "perguntar a cada subagente": pergunte. Com "secundária no ciclo": secundária. Com "só principal": principal.
-2. **MCP, só se vai rodar na secundária.** Se o papel precisa de MCP (pelo tipo da tarefa, pelas `Ferramentas` do papel no fluxo e pelo `ferramentas.md`), rode `bash .claude/bin/secundaria.sh mcp` (sem tokens) e procure o MCP pelo nome. Conectado: siga. Ausente ou desconectado, pergunte em múltipla escolha:
-   1. **Habilitar na secundária:** explique como (no claude.ai com a conta secundária, ou num terminal com `$env:CLAUDE_CONFIG_DIR` apontando para ela, `claude` e `/mcp`); o login é dele. Espere o aviso, rode `mcp` de novo e só siga com o MCP conectado.
-   2. **Rodar na principal:** o papel vira subagente normal aqui.
+1. **Leia a configuração agora**, a cada disparo: `bash .claude/hooks/config.sh resumo`. Ela pode ter mudado no meio do cartão, nesta ou noutra sessão; vale o que está lá. Se um papel anterior ainda está rodando (comando em segundo plano), espere ele terminar antes de rodar o mesmo papel de novo.
+2. **Lugar.** Executor e papel que escreve por MCP: app. Senão, o de `Subagentes` (`perguntar`: pergunte; sem a linha: app).
+3. **MCP, só se vai rodar no cli.** Se o papel precisa de MCP (pelo tipo da tarefa, pelas `Ferramentas` do papel no fluxo e pelo `ferramentas.md`), rode `bash .claude/bin/cli.sh conta <nome> mcp` (sem tokens; no automático, a conta é a de `cli.sh auto conta`) e procure o MCP pelo nome. Conectado: siga. Ausente ou desconectado, pergunte em múltipla escolha:
+   1. **Habilitar nessa conta:** explique como (no claude.ai com essa conta, ou num PowerShell com `$env:CLAUDE_CONFIG_DIR` apontando para a pasta dela, `claude` e `/mcp`); o login é dele. Espere o aviso, rode `mcp` de novo e só siga com o MCP conectado.
+   2. **Rodar no app:** o papel vira subagente normal aqui.
    3. **Abortar o passo:** o cartão fica no `Status` em que está, com o motivo em "Execução"; a próxima sessão retoma dali. Não cancele o cartão.
 
-   Anote no `cartao.md` (linha `Motores:`) quais MCPs a secundária tem, para não perguntar de novo na sessão.
-3. **Modelo e esforço**, pelo tipo da tarefa (padrão ou setup).
-4. **Avise numa linha e dispare**, por exemplo "análise → secundária, sonnet médio (sem risco)". Registre em "Execução" do `cartao.md` a conta, o modelo e o esforço de cada papel.
+   Grave em "MCP por lugar" de `ferramentas.md` o que aquela conta tem, para não perguntar de novo.
+4. **Modelo e esforço**, pelo tipo da tarefa (padrão ou setup).
+5. **Avise numa linha e dispare**, por exemplo "análise → cli conta1, sonnet médio (sem risco)". Registre em "Execução" do `cartao.md` o lugar (e a conta, no cli: no automático, a da linha "rodou na conta" que o `cli.sh` imprime), o modelo e o esforço de cada papel.
 
-**Na principal:** subagente com o modelo e o esforço escolhidos (os parâmetros `model` e `effort` do disparo).
-
-**Na secundária**, com o prompt pela entrada padrão:
+**No cli**, com o prompt pela entrada padrão (`auto rodar` no automático, `conta <nome> rodar` na conta fixa):
 
 ```bash
-bash .claude/bin/secundaria.sh rodar analista --model sonnet --effort medium "Bash(ssh casa *)" "mcp__claude_ai_Trello__trelloRead*" <<'PROMPT'
+bash .claude/bin/cli.sh auto rodar analista --model sonnet --effort medium "Bash(ssh casa *)" "mcp__claude_ai_Trello__trelloRead*" <<'PROMPT'
 <o mesmo prompt que iria para o subagente>
 PROMPT
 ```
 
 - O papel é `analista`, `conferente` ou `geral` (papel de fluxo: o texto do papel vai no prompt). Esforço: `low`, `medium` ou `high`.
-- Leitura, pesquisa e gravação já estão liberadas; as travas da operação valem e o papel só grava em `entregas/` e `backups/`. Passe só o que o papel precisa a mais: o acesso ao servidor e as ferramentas **de leitura** do MCP, com o nome que a secundária usa (a coluna "Leitura na secundária" de "MCP por conta" em `ferramentas.md`; se faltar, monte a lista e mostre ao usuário antes). Nunca libere ferramenta de MCP que escreve. O "só leitura" no servidor continua por instrução do papel.
+- Leitura, pesquisa e gravação já estão liberadas; as travas da operação valem e o papel só grava em `entregas/` e `backups/`. Passe só o que o papel precisa a mais: o acesso ao servidor e as ferramentas **de leitura** do MCP, com o nome que aquela conta usa (a coluna "Leitura liberada" de "MCP por lugar" em `ferramentas.md`; se faltar, monte a lista e mostre ao usuário antes). Nunca libere ferramenta de MCP que escreve. O "só leitura" no servidor continua por instrução do papel.
 - A saída do comando é a resposta do papel. Papel longo: rode o comando em segundo plano e leia quando terminar.
-- Se o comando falhar (limite da conta, erro, sem login), mostre o erro e pergunte se o papel roda na principal.
+- Códigos de saída: 0 ok, 3 nenhuma conta disponível, 4 limite, 5 sem login, 6 cobrança de uso extra, 1 outro erro. Com 3 a 6, siga `- Se a CLI falhar:` (`app`: rode no app e diga numa linha; `perguntar` ou sem a linha: mostre o erro e pergunte). Com 1, mostre o erro e pergunte.
