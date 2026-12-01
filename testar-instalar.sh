@@ -79,6 +79,18 @@ mkdir -p "$BASE/outra" && echo x > "$BASE/outra/a.txt"
 if instalar "$BASE/outra" >/dev/null 2>&1; then falha "recusa pasta com outra coisa"; else ok "recusa pasta com outra coisa"; fi
 if instalar "$KIT/.claude" >/dev/null 2>&1; then falha "recusa pasta dentro do kit"; else ok "recusa pasta dentro do kit"; fi
 
+mkdir -p "$BASE/vazia"
+recusa_sem_criar() {
+  local nome=$1; shift
+  if (cd "$BASE/vazia" && instalar "$@" </dev/null) >/dev/null 2>&1; then falha "recusa $nome"; else ok "recusa $nome"; fi
+  checar "$nome não cria nada" test -z "$(ls -A "$BASE/vazia")"
+}
+recusa_sem_criar "--ver sem pasta" --ver
+recusa_sem_criar "--ver antes da pasta" --ver "$BASE/vazia"
+recusa_sem_criar "opção desconhecida no lugar da pasta" -x
+recusa_sem_criar "pasta vazia no argumento" ""
+recusa_sem_criar "argumentos demais" "$BASE/vazia" --ver sobra
+
 C="$BASE/clone"
 mkdir -p "$C" && cp -r "$KIT/instalar.sh" "$KIT/CLAUDE.md" "$KIT/.claude" "$C/"
 SAIDA="$(printf '\nop-sugerida\nn\n' | bash "$C/instalar.sh" 2>&1)"

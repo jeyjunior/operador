@@ -26,9 +26,9 @@ caminho() {
   local c="${1//$'\r'/}"; c="${c#$'\xef\xbb\xbf'}"
   c="${c#\"}"; c="${c%\"}"; c="${c#\'}"; c="${c%\'}"
   c="${c/#\~/$HOME}"
-  if command -v cygpath >/dev/null 2>&1; then cygpath -u "$c"; else printf '%s' "$c"; fi
+  if command -v cygpath >/dev/null 2>&1; then cygpath -u -- "$c"; else printf '%s' "$c"; fi
 }
-exibir() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+exibir() { if command -v cygpath >/dev/null 2>&1; then cygpath -w -- "$1"; else printf '%s' "$1"; fi; }
 perguntar() { local r; read -r -p "$1 " r || true; printf '%s' "${r:-${2:-}}"; }
 confirmar() {
   [ "$INTERATIVO" = 0 ] && return 0
@@ -267,6 +267,11 @@ rodar_instalador() {
     ALVO="${pai%/}/$nome"
   else
     INTERATIVO=0
+    case "$1" in
+      "") parar "informe a pasta da operação: bash instalar.sh <pasta> [--ver]." ;;
+      -*) parar "a pasta vem primeiro: bash instalar.sh <pasta> [--ver]." ;;
+    esac
+    [ $# -le 2 ] || parar "argumentos demais: bash instalar.sh <pasta> [--ver]."
     ALVO="$(caminho "$1")"
     case "${2:-}" in "") ;; --ver) SO_VER=1 ;; *) parar "opção desconhecida: $2 (use --ver)." ;; esac
   fi
