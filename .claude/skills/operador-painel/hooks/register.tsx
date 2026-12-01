@@ -4,6 +4,9 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Painel } from '../types'
 import { configuracoes, motores } from './painel'
 
+const COR_PROPRIEDADE = '#ffffff'
+const COR_VALOR = '#d2d2d2'
+
 const painel = atom({ plugin: 'operador-painel', key: 'painel' } as const, null)
 
 async function tentar<T>(chamada: () => Promise<T>, padrao: T): Promise<T> {
@@ -79,21 +82,33 @@ export const register: Register = on => {
       <Box flexDirection="column" width={e.props.bodyColumns}>
         <Box flexDirection="row" justifyContent="space-between">
           <Box flexDirection="row">
-            <Text>Settings: </Text>
+            <Text color={COR_PROPRIEDADE}>Settings: </Text>
             {p.configuracoes.map((c, i) => (
               <Box flexDirection="row">
                 {i > 0 ? <Text dimColor> | </Text> : null}
                 <Text color={c.ligado ? 'green' : 'gray'}>■</Text>
-                <Text>{` ${c.nome}${c.detalhe ? ` (${c.detalhe})` : ''}`}</Text>
+                <Text color={COR_VALOR}>{` ${c.nome}${c.detalhe ? ` (${c.detalhe})` : ''}`}</Text>
               </Box>
             ))}
           </Box>
-          <Text {...(alerta ? { color: alerta } : { dimColor: true })}>{`turn ${p.turnos} | context ${contexto}`}</Text>
+          <Text>
+            <Text color={alerta ?? COR_PROPRIEDADE}>turn </Text>
+            <Text color={alerta ?? COR_VALOR}>{`${p.turnos}`}</Text>
+            <Text dimColor> | </Text>
+            <Text color={alerta ?? COR_PROPRIEDADE}>context </Text>
+            <Text color={alerta ?? COR_VALOR}>{contexto}</Text>
+          </Text>
         </Box>
         {e.props.isCollapsed ? null : (
           <Box flexDirection="column">
-            <Text>{`Processing: ${processamento}`}</Text>
-            <Text>{`Models: ${modelos}`}</Text>
+            <Text>
+              <Text color={COR_PROPRIEDADE}>Processing: </Text>
+              <Text color={COR_VALOR}>{processamento}</Text>
+            </Text>
+            <Text>
+              <Text color={COR_PROPRIEDADE}>Models: </Text>
+              <Text color={COR_VALOR}>{modelos}</Text>
+            </Text>
           </Box>
         )}
       </Box>
